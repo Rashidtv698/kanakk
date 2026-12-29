@@ -1,0 +1,36 @@
+name: Kanakk Android
+on:
+  push:
+    branches: [kanakk-build]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Check signature and package
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Kanakk.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --verbose Kanakk.apk
+          "$tools/aapt" dump badging Kanakk.apk | grep "package: name='app.kanakk.tracker'"
+          "$tools/aapt" dump xmltree Kanakk.apk AndroidManifest.xml | grep 'KanakkReceiver'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kanakk
+          path: Kanakk.apk
+          if-no-files-found: error
+          retention-days: 7
