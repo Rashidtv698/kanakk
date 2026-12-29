@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   apk:
+    if: github.event_name != 'push' || github.event.head_commit.message != 'Deliver existing signed Kanakk APK without ZIP'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -26,9 +27,9 @@ jobs:
           "$tools/apksigner" verify --verbose Kanakk.apk
           "$tools/aapt" dump badging Kanakk.apk | grep "package: name='app.kanakk.tracker'"
           "$tools/aapt" dump xmltree Kanakk.apk AndroidManifest.xml | grep 'KanakkReceiver'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: Kanakk
+          archive: false
           path: Kanakk.apk
           if-no-files-found: error
           retention-days: 7
