@@ -120,21 +120,47 @@ find("Daily reminder")
 find("Reminder time", "contains")
 print("PASS reminder settings visible")
 
-def reminder_switch():
-    time.sleep(1)
+def toggle_reminder():
+    # Compose exposes the switch as a generic accessibility node on some API levels.
+    label = find("Daily reminder")
+    _,y1,x2,y2 = map(int,re.findall(r"\d+",label["bounds"]))
     dump = adb("exec-out", "uiautomator", "dump", "/dev/tty")
     root = ET.fromstring(dump[dump.index("<hierarchy"):dump.index("</hierarchy>")+12])
-    return next(n for n in root.iter("node") if n.get("class") == "android.widget.Switch")
+    mid = (y1+y2)//2
+    for n in root.iter("node"):
+        if n.get("package") != package or n.get("clickable") != "true":
+            continue
+        left,top,right,bottom = map(int,re.findall(r"\d+",n.get("bounds")))
+        if left > 540 and top <= mid <= bottom:
+            print("Reminder control", n.attrib)
+            shell("input","tap",(left+right)//2,(top+bottom)//2)
+            return
+    raise AssertionError("No control beside reminder label")
 
-switch = reminder_switch()
-assert switch.get("checked") == "false"
-x1,y1,x2,y2 = map(int,re.findall(r"\d+",switch.get("bounds")))
-shell("input","tap",(x1+x2)//2,(y1+y2)//2)
-assert reminder_switch().get("checked") == "true"
+def pending_jobs():
+    jobs = shell("dumpsys", "jobscheduler").split("Registered jobs:")[-1]
+    service = package + "/androidx.work.impl.background.systemjob.SystemJobService"
+    return sum(1 for line in jobs.splitlines() if service in line and ("JOB #" in line or "Service:" in line))
+
+def wait_for_schedule(enabled):
+    for _ in range(12):
+        time.sleep(1)
+        jobs = pending_jobs()
+        if (jobs > initial) == enabled:
+            print("Current Kanakk jobs", jobs)
+            return
+    print("Job details", [s for s in shell("dumpsys","jobscheduler").splitlines() if package in s][:25])
+    raise AssertionError("Unexpected scheduled work")
+
+initial = pending_jobs()
+print("Initial scheduled work", initial)
+toggle_reminder()
+wait_for_schedule(True)
 shell("am","force-stop",package)
 shell("am","start","-W","-n",activity)
 tap("Settings")
-assert reminder_switch().get("checked") == "true"
-shell("input","tap",(x1+x2)//2,(y1+y2)//2)
-assert reminder_switch().get("checked") == "false"
-print("PASS opt-in reminder setting retained across restart and can be disabled")
+wait_for_schedule(True)
+toggle_reminder()
+wait_for_schedule(False)
+print("PASS reminder scheduled, restored after restart and disabled")
+
