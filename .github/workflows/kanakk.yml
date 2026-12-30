@@ -5,7 +5,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -33,20 +32,6 @@ jobs:
           path: Kanakk.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Verify compatibility with the installed 0.1.0 debug build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tools="$ANDROID_HOME/build-tools/35.0.0"
-          fingerprint() {
-            "$tools/apksigner" verify --print-certs "$1" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}'
-          }
-          if gh api repos/Rashidtv698/kanakk/actions/artifacts/18175126342/zip > previous.zip; then
-            echo '6269a6a1f095a5af4b4aaa313b7567152cbde18bf84404dd9b0ace47113ac570  previous.zip' | sha256sum -c -
-            unzip -p previous.zip Kanakk.apk > old.apk
-            echo "Old signer: $(fingerprint old.apk)"
-            echo "New signer: $(fingerprint Kanakk.apk)"
-          fi
       - name: Build a separate install for testing without uninstalling the old debug app
         run: |
           ./gradlew --no-daemon -PparallelInstall :app:assembleDebug
