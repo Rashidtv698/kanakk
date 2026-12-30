@@ -50,7 +50,7 @@ private fun Dashboard(vm: Tracker, theme: String) {
     val categories by vm.categories.collectAsStateWithLifecycle(emptyList())
     val month by vm.month.collectAsStateWithLifecycle()
     val result by vm.ledger.collectAsStateWithLifecycle(null)
-    val ledger = result?.takeIf { it.first == month }?.second
+    val allEntries = result?.takeIf { it.first == month }?.second
     val busy by vm.busy.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     var today by remember { mutableStateOf(LocalDate.now()) }
@@ -65,35 +65,66 @@ private fun Dashboard(vm: Tracker, theme: String) {
         }
     }
     var page by rememberSaveable { mutableIntStateOf(0) }
+    var filter by rememberSaveable { mutableStateOf<Long?>(null) }
+    var annual by rememberSaveable { mutableStateOf(false) }
+    var year by rememberSaveable { mutableIntStateOf(month.year) }
+    val ledger = remember(allEntries, page, filter) {
+        if (page == 1 && filter != null) allEntries?.let { data ->
+            Ledger(data.entries.filter { it.category == filter })
+        } else allEntries
+    }
+    fun openCategory(id: Long) {
+        filter = id
+        page = 1
+    }
     var editing by rememberSaveable { mutableStateOf<Draft?>(null) }
     val pages = listOf("Home", "History", "Add", "Insights", "Settings")
     val icons = listOf(Icons.Default.Home, Icons.Default.List, Icons.Default.Add, Icons.Default.DateRange, Icons.Default.Settings)
     val current = YearMonth.from(today)
     LaunchedEffect(today) { refreshWidgets(vm.getApplication()) }
     fun add() {
-        editing = Draft(categories.first().id, if (month == current) today else month.atEndOfMonth())
+        editing = Draft(filter ?: categories.first().id, if (month == current) today else month.atEndOfMonth())
     }
-    BackHandler(page != 0 && editing == null) { page = 0 }
+    BackHandler(page != 0 && editing == null) {
+        if (filter != null) filter = null else page = 0
+    }
     Scaffold(bottomBar = {
         NavigationBar {
             pages.forEachIndexed { i, label ->
                 if (i == 2) {
                     FilledIconButton(onClick = { add() }, enabled = categories.isNotEmpty() && !busy,
                         modifier = Modifier.size(52.dp)) { Icon(icons[i], "Add expense") }
-                } else NavigationBarItem(selected = page == i, onClick = { page = i },
+                } else NavigationBarItem(selected = page == i, onClick = { filter = null; page = i },
                     icon = { Icon(icons[i], null) }, label = { Text(label, fontSize = 11.sp) })
             }
         }
     }) { inset ->
         val names = categories.associateBy { it.id }
-        key(page, month) {
+        key(page, month, filter, annual) {
             LazyColumn(Modifier.fillMaxSize().padding(inset).imePadding(),
                 contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Text(if (page == 0) "Kanakk" else pages[page], style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Bold)
                 }
-                if (page == 4) {
+                if (page == 3) item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilterChip(!annual, { annual = false }, { Text("Monthly") })
+                        FilterChip(annual, {
+                            if (!annual) year = month.year
+                            annual = true
+                        }, { Text("Yearly") })
+                    }
+                }
+                if (page == 3 && annual) {
+                    item {
+                        YearPanel(vm, year, today, { year = it }) { chosen ->
+                            vm.month.value = chosen
+                            annual = false
+                            page = 1
+                        }
+                    }
+                } else if (page == 4) {
                     item { Settings(vm, theme, categories, busy) }
                 } else {
                     item {
@@ -105,21 +136,28 @@ private fun Dashboard(vm: Tracker, theme: String) {
                             }
                         }
                     }
+                    if (page == 1 && filter != null) item {
+                        InputChip(selected = true, onClick = { filter = null },
+                            label = { Text(filter?.let { names[it]?.name } ?: "Category") },
+                            trailingIcon = { Icon(Icons.Default.Close, "Clear category filter") })
+                    }
                     if (ledger == null || categories.isEmpty()) item { CircularProgressIndicator() }
                     else {
                         item {
                             Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF064E40), contentColor = Color.White) {
                                 Column(Modifier.fillMaxWidth().padding(22.dp)) {
-                                    Text(if (month == current) "Spent today" else "Spent this month")
-                                    val primary = if (month == current) ledger.spentOn(today) else ledger.total
+                                    Text(if (filter != null) "Category total" else if (month == current && page == 0) "Spent today" else "Spent this month")
+                                    val primary = if (month == current && page == 0) ledger.spentOn(today) else ledger.total
                                     Text(rupees(primary), fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.height(12.dp))
-                                    Text(if (month == current) "This month   " + rupees(ledger.total)
+                                    Text(if (month == current && page == 0) "This month   " + rupees(ledger.total)
+                                        else if (month == current) "Today   " + rupees(ledger.spentOn(today))
                                         else "${ledger.entries.size} purchases",
                                         color = Color(0xFFB4EDCC), fontSize = 18.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }
+                        if (page == 3) item { ComparisonPanel(vm, month, today, ledger) }
                         if (ledger.entries.isEmpty()) item {
                             Column(Modifier.fillMaxWidth().padding(vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("No purchases this month")
@@ -127,6 +165,7 @@ private fun Dashboard(vm: Tracker, theme: String) {
                             }
                         } else when (page) {
                             0 -> {
+                                item { CategoryChart(ledger, names, ::openCategory) }
                                 item {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("Latest expenses", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -148,21 +187,7 @@ private fun Dashboard(vm: Tracker, theme: String) {
                                     Entry(entry, names[entry.category], false) { editing = Draft(entry.category, entry.date, entry.id, decimal(entry.paise), entry.note) }
                                 }
                             }
-                            3 -> {
-                                item { Text("By category", style = MaterialTheme.typography.titleLarge) }
-                                items(ledger.categories) { (id, value) ->
-                                    val share = value.toFloat() / ledger.total
-                                    val category = names[id]
-                                    Column {
-                                        Row {
-                                            Text(category?.name.orEmpty(), Modifier.weight(1f))
-                                            Text("%.1f%%   ".format(share * 100) + rupees(value))
-                                        }
-                                        LinearProgressIndicator(progress = { share }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                                            color = Color(category?.color ?: 0xFF649A59))
-                                    }
-                                }
-                            }
+                            3 -> item { CategoryChart(ledger, names, ::openCategory) }
                         }
                     }
                 }
@@ -192,4 +217,3 @@ private fun Entry(entry: Purchase, category: Category?, showDate: Boolean, edit:
     }
     HorizontalDivider()
 }
-

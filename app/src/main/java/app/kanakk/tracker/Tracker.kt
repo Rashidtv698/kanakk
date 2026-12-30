@@ -24,6 +24,13 @@ class Tracker(app: Application) : AndroidViewModel(app) {
     val ledger = month.flatMapLatest { selected ->
         repo.month(selected).map { selected to it }
     }
+    fun previousMonth(selected: YearMonth) = repo.month(selected.minusMonths(1))
+    fun yearReport(year: Int) = db.dao().entries(
+        YearMonth.of(year, 1).days().first, YearMonth.of(year, 12).days().last
+    ).map { rows ->
+        YearSpend(year, rows.map { Purchase(it.paise, it.category, java.time.LocalDate.ofEpochDay(it.day)) })
+    }.flowOn(Dispatchers.Default)
+
     val busy = MutableStateFlow(false)
     val error = MutableStateFlow<String?>(null)
 
@@ -57,5 +64,6 @@ class Tracker(app: Application) : AndroidViewModel(app) {
     fun add(name: String, done: () -> Unit) = write { repo.addCategory(name); done() }
     
 }
+
 
 

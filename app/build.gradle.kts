@@ -11,7 +11,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = providers.gradleProperty("kanakkVersionCode").orNull?.toInt() ?: 10000
-        versionName = "0.3.0"
+        versionName = "0.4.0"
         manifestPlaceholders["appLabel"] = "Kanakk Personal"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -44,4 +44,5 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
+
 
