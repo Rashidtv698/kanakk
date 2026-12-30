@@ -15,6 +15,7 @@ private val themeKey = stringPreferencesKey("theme")
 
 class Tracker(app: Application) : AndroidViewModel(app) {
     private val db = Store.shared(app)
+    val routines = Routines(db)
     private val repo = Repository(db.dao())
     private val prefs = app.preferences
     val theme = prefs.data.map { it[themeKey] ?: "System" }
@@ -34,7 +35,7 @@ class Tracker(app: Application) : AndroidViewModel(app) {
     val busy = MutableStateFlow(false)
     val error = MutableStateFlow<String?>(null)
 
-    private fun write(action: suspend () -> Unit) {
+    internal fun write(action: suspend () -> Unit) {
         if (!busy.compareAndSet(false, true)) return
         error.value = null
         viewModelScope.launch {
@@ -64,6 +65,7 @@ class Tracker(app: Application) : AndroidViewModel(app) {
     fun add(name: String, done: () -> Unit) = write { repo.addCategory(name); done() }
     
 }
+
 
 
 

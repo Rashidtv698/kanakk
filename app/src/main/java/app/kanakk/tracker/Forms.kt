@@ -86,6 +86,8 @@ fun Settings(vm: Tracker, theme: String, categories: List<Category>, busy: Boole
     var name by rememberSaveable { mutableStateOf("") }
     val duplicate = categories.any { it.name.equals(name.trim(), ignoreCase = true) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ReminderSettings(vm, busy)
+        HorizontalDivider()
         Text("Appearance", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("System", "Light", "Dark").forEach { option ->
@@ -113,6 +115,7 @@ fun Settings(vm: Tracker, theme: String, categories: List<Category>, busy: Boole
         Text("Clearing app data, uninstalling Kanakk or losing the phone can erase your history.")
     }
 }
+
 
 
 

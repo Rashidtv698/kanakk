@@ -47,6 +47,7 @@ val dayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy"
 
 @Composable
 private fun Dashboard(vm: Tracker, theme: String) {
+    val pending by vm.routines.pending.collectAsStateWithLifecycle(emptyList())
     val categories by vm.categories.collectAsStateWithLifecycle(emptyList())
     val month by vm.month.collectAsStateWithLifecycle()
     val result by vm.ledger.collectAsStateWithLifecycle(null)
@@ -81,7 +82,10 @@ private fun Dashboard(vm: Tracker, theme: String) {
     val pages = listOf("Home", "History", "Add", "Insights", "Settings")
     val icons = listOf(Icons.Default.Home, Icons.Default.List, Icons.Default.Add, Icons.Default.DateRange, Icons.Default.Settings)
     val current = YearMonth.from(today)
-    LaunchedEffect(today) { refreshWidgets(vm.getApplication()) }
+    LaunchedEffect(today) {
+        vm.routines.reconcile(today)
+        refreshWidgets(vm.getApplication())
+    }
     fun add() {
         editing = Draft(filter ?: categories.first().id, if (month == current) today else month.atEndOfMonth())
     }
@@ -100,7 +104,11 @@ private fun Dashboard(vm: Tracker, theme: String) {
         }
     }) { inset ->
         val names = categories.associateBy { it.id }
-        key(page, month, filter, annual) {
+        if (page == 5 || page == 6) {
+            Box(Modifier.padding(inset).imePadding()) {
+                RoutineScreen(vm, page == 6, categories, busy) { page = 0 }
+            }
+        } else key(page, month, filter, annual) {
             LazyColumn(Modifier.fillMaxSize().padding(inset).imePadding(),
                 contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
@@ -154,6 +162,16 @@ private fun Dashboard(vm: Tracker, theme: String) {
                                         else if (month == current) "Today   " + rupees(ledger.spentOn(today))
                                         else "${ledger.entries.size} purchases",
                                         color = Color(0xFFB4EDCC), fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+                        if (page == 0) item {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton({ page = 5 }, Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) {
+                                    Text(if (pending.isEmpty()) "Recurring" else "Recurring (${pending.size} due)")
+                                }
+                                OutlinedButton({ page = 6 }, Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) {
+                                    Text("Lent & Borrowed")
                                 }
                             }
                         }
@@ -217,3 +235,4 @@ private fun Entry(entry: Purchase, category: Category?, showDate: Boolean, edit:
     }
     HorizontalDivider()
 }
+

@@ -54,12 +54,22 @@ interface ExpenseDao {
     suspend fun update(id: Long, amount: Long, category: Long, day: Long, note: String): Int
 
     @Query("DELETE FROM Expense WHERE id=:id")
-    suspend fun remove(id: Long): Int
+    suspend fun removeExpense(id: Long): Int
+
+    @Query("UPDATE Occurrence SET expenseId = NULL, status = 'pending' WHERE expenseId = :id")
+    suspend fun unlink(id: Long)
+
+    @Transaction
+    suspend fun remove(id: Long): Int {
+        unlink(id)
+        return removeExpense(id)
+    }
 }
 
-@Database(entities = [Category::class, Expense::class], version = 1)
+@Database(entities = [Category::class, Expense::class, Bill::class, Occurrence::class, Loan::class], version = 2)
 abstract class Store : RoomDatabase() {
     abstract fun dao(): ExpenseDao
+    abstract fun routines(): RoutineDao
     companion object {
         @Volatile private var instance: Store? = null
 
@@ -69,6 +79,7 @@ abstract class Store : RoomDatabase() {
 
         fun open(context: Context, name: String = "kanakk.db") =
             Room.databaseBuilder(context, Store::class.java, name)
+                .addMigrations(routinesMigration)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         mapOf("Food" to 0xFFE08348, "Travel" to 0xFF4389DE,
@@ -104,6 +115,7 @@ class Repository(private val dao: ExpenseDao) {
     suspend fun delete(id: Long) = check(dao.remove(id) == 1)
     suspend fun addCategory(name: String) = dao.addCategory(Category(name = name, color = 0xFF649A59))
 }
+
 
 
 
