@@ -1,0 +1,40 @@
+name: Kanakk device tests
+on:
+  push:
+    branches: [kanakk-build]
+    paths:
+      - '.github/workflows/storage.yml'
+      - 'app/src/androidTest/**'
+      - 'app/src/main/java/app/kanakk/tracker/DailyImport.kt'
+      - 'app/src/main/java/app/kanakk/tracker/Storage.kt'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Start emulator and test Room import
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          sudo chmod 666 /dev/kvm
+          image="system-images;android-30;default;x86_64"
+          sdkmanager --install emulator "$image" >/dev/null
+          echo no | avdmanager create avd -n KanakkCI -k "$image" --force
+          emulator -avd KanakkCI -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          adb shell input keyevent 82
+          ./gradlew --no-daemon :app:connectedDebugAndroidTest
+      - if: failure()
+        run: |
+          tail -40 "$RUNNER_TEMP/emulator.log" || true
+          find app/build/outputs/androidTest-results -name '*.xml' -exec head -60 {} \; || true

@@ -1,29 +1,27 @@
-# Kanakk
+# Kanakk Personal
 
-Offline Android expense tracker. See plan.md for the roadmap. The first milestone covers manual entry, editing, deletion, monthly history, categories and appearance. Insights currently shows monthly category totals and shares. No sample purchases are inserted.
+Kanakk is an offline Android expense tracker with a customizable home screen widget. The supported installation is **Kanakk Personal** (`app.kanakk.personal`). Download the latest successful **Kanakk.apk** from [Kanakk Android](https://github.com/Rashidtv698/kanakk/actions/workflows/kanakk.yml). Sign in to GitHub if prompted.
 
-## Main app and home screen widget
+## Updating
 
-On Windows, double-click Build-Kanakk.bat with internet access. The script runs the unit tests and builds the original app module. It checks the debug signature, package name and widget receiver before copying the result to Kanakk.apk in this directory. It requires SDK Build Tools 35.0.0. The preview APK is separate.
+Install each newer Kanakk Personal APK over the previous one. If Android refuses an update, stop and check the certificate and version code. Never uninstall the app or clear its storage to work around a signing error. There is no cloud copy of expenses.
 
-After installation, launch Kanakk once. Hold an empty part of the Android home screen and choose Widgets, then Kanakk. Place the 4 × 4 widget. Tap Tea once, check that the monthly total rises by ₹10 and verify one Food entry in History. Try a rapid double tap. Then choose Shopping, enter an amount, cancel, and confirm the total stays unchanged. Save a second entry, edit it, then delete it in the app and check the widget total. In Settings, edit a button or hold and drag it to change the order.
+The earlier Kanakk and Kanakk Daily tests used ephemeral debug certificates. They can stay installed during the one-time move. Their data is separate.
 
-## Build
+## Move from Kanakk Daily once
 
-Open this directory in Android Studio with JDK 17 and Android SDK 35. The first Gradle sync requires internet access to Google Maven, Maven Central and the Gradle Plugin Portal. The provisional minimum is Android 8.0 (API 26).
+1. Keep Kanakk Daily installed. Save any open expense and close the form. Install Kanakk Personal and open it once.
+2. Connect only the phone that contains Kanakk Daily to your Windows laptop. Enable USB debugging for the transfer and authorize your laptop.
+3. Double-click `Transfer-Daily.bat` in your local project. It closes the old debug app, copies its database and transaction journal to a new private folder, then places a ZIP in the phone’s Downloads. Leave the old app closed while copying. The script requires Android SDK Platform Tools, Windows tar and a device that allows run-as for this debug build.
+4. In Kanakk Personal open **Settings → Import Kanakk Daily** and choose the newly created ZIP. Check the imported count and compare monthly totals, notes and dates with Kanakk Daily. Reimporting skips rows already copied. Changes made to previously imported expenses in the old app are not synchronized.
+5. Recreate your widget and appearance settings in Kanakk Personal. Remove the temporary ZIP from Downloads after checking the data, and disable USB debugging if you enabled it for this step. Keep backups private. The old database is untouched.
 
-Run from PowerShell with JAVA_HOME pointing to JDK 17 and the Android SDK configured.
+## Release signing
 
-```powershell
-.\gradlew.bat testDebugUnitTest lintDebug assembleDebug
-.\gradlew.bat connectedDebugAndroidTest
-```
+The `kanakk-build` branch runs unit tests and builds the release APK. Its version code is 10000 plus the GitHub workflow run number. Keep this workflow and its counter intact. If replacing the workflow, increase the base above the last published version. The package ID, public certificate fingerprint in `signing-cert.sha256`, and Room database name are permanent. Supply migrations before changing the Room schema.
 
-The second command needs an authorized phone or running emulator. The Room test uses its own database. It checks close and reopen, edit, deletion and moving a record across the year boundary.
+The original laptop contains the private keystore and its password in the ignored `.kanakk-private` folder. Back up both `kanakk.p12` and `key.password` together in encrypted offline storage. Never publish them, paste them into chat or send them in a message. GitHub does not return saved secret values. A new key cannot replace a lost key on existing installations.
 
-## Phase 1 phone check
+To configure GitHub Actions once, run `Setup-Signing.bat` on the original laptop. Save its clipboard value as the repository **Actions secret** `KANAKK_SIGNING_BUNDLE`. Return to the window and press Enter to clear the clipboard. Clear any clipboard history containing the value. Rerun the failed job after setup. The workflow checks the signature, certificate, package name, version and widget registration before publishing. Restrict write access and review workflow changes carefully.
 
-Use fictional expenses in a fresh debug installation. In airplane mode, enter ₹10 and ₹20. Force stop and reopen the app. Verify ₹30 on Home and in History. Change ₹20 to ₹25, remove ₹10 and verify ₹25. Backdate the remaining expense to the previous month and check both months. Try a custom category and restart after selecting Dark.
-
-Check this on the intended phone before using real data. Debug builds are for testing. Clearing app data or uninstalling removes local records.
-
+For local signing on the original laptop run `Build-Kanakk.bat VERSION_CODE` with the intended numeric version code. Use GitHub builds for normal updates to keep the version sequence consistent. Android Studio debug builds have a separate package ID. Development requires JDK 17, Android SDK 35 and Build Tools 35.0.0. Run `gradlew.bat testReleaseUnitTest` for unit tests and `gradlew.bat connectedDebugAndroidTest` on a test device for Room tests.
