@@ -47,8 +47,15 @@ class Tracker(app: Application) : AndroidViewModel(app) {
         done()
     }
     fun delete(id: Long, done: () -> Unit) = write { repo.delete(id); done() }
+    fun transfer(uri: android.net.Uri) = write {
+        val app = getApplication<Application>()
+        val count = importDaily(app, uri)
+        android.widget.Toast.makeText(app, "Imported $count new expenses", android.widget.Toast.LENGTH_LONG).show()
+    }
+
     fun setTheme(value: String) = write { prefs.edit { it[themeKey] = value } }
     fun add(name: String, done: () -> Unit) = write { repo.addCategory(name); done() }
     
 }
+
 

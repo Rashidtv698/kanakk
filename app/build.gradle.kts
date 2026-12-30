@@ -7,15 +7,16 @@ android {
     namespace = "app.kanakk.tracker"
     compileSdk = 35
     defaultConfig {
-        applicationId = "app.kanakk.tracker"
+        applicationId = "app.kanakk.personal"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
-        val parallelInstall = providers.gradleProperty("parallelInstall").isPresent
-        if (parallelInstall) applicationId = "app.kanakk.tracker.daily"
-        manifestPlaceholders["appLabel"] = if (parallelInstall) "Kanakk Daily" else "Kanakk"
+        versionCode = providers.gradleProperty("kanakkVersionCode").orNull?.toInt() ?: 10000
+        versionName = "0.3.0"
+        manifestPlaceholders["appLabel"] = "Kanakk Personal"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    buildTypes {
+        getByName("debug") { applicationIdSuffix = ".debug" }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

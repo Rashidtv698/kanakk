@@ -1,6 +1,8 @@
 package app.kanakk.tracker
 
 import android.app.DatePickerDialog
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -78,6 +80,9 @@ fun Editor(vm: Tracker, item: Draft, categories: List<Category>, busy: Boolean, 
 
 @Composable
 fun Settings(vm: Tracker, theme: String, categories: List<Category>, busy: Boolean) {
+    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.transfer(uri)
+    }
     var name by rememberSaveable { mutableStateOf("") }
     val duplicate = categories.any { it.name.equals(name.trim(), ignoreCase = true) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -98,9 +103,16 @@ fun Settings(vm: Tracker, theme: String, categories: List<Category>, busy: Boole
         HorizontalDivider()
         WidgetSettings(categories)
         HorizontalDivider()
+        Text("Move expenses from Kanakk Daily", style = MaterialTheme.typography.titleMedium)
+        Text("Choose the ZIP made by Transfer-Daily.bat. Already imported entries are skipped.")
+        OutlinedButton({ importFile.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }, enabled = !busy) {
+            Text("Import Kanakk Daily")
+        }
+        HorizontalDivider()
         Text("Stored only on this phone", style = MaterialTheme.typography.titleMedium)
         Text("Clearing app data, uninstalling Kanakk or losing the phone can erase your history.")
     }
 }
+
 
 

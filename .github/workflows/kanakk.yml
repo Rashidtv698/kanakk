@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   apk:
+    if: github.ref == 'refs/heads/kanakk-build'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -18,31 +19,43 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
-      - name: Check signature and package
+      - name: Build unsigned release and run unit tests
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk Kanakk.apk
+          echo "VERSION_CODE=$((10000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          ./gradlew --no-daemon -PkanakkVersionCode=$((10000 + GITHUB_RUN_NUMBER)) :app:testReleaseUnitTest :app:assembleRelease :app:compileDebugAndroidTestKotlin
+      - name: Sign only with the permanent certificate
+        env:
+          BUNDLE: ${{ secrets.KANAKK_SIGNING_BUNDLE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$BUNDLE" || "$BUNDLE" != *:* ]]; then
+            echo "::error::Set the KANAKK_SIGNING_BUNDLE Actions secret. No temporary key will be used."
+            exit 1
+          fi
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/kanakk.XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "${BUNDLE%%:*}" | base64 --decode > "$key"
+          export STORE_PASS="${BUNDLE#*:}"
+          unset BUNDLE
           tools="$ANDROID_HOME/build-tools/35.0.0"
-          "$tools/apksigner" verify --verbose Kanakk.apk
-          "$tools/aapt" dump badging Kanakk.apk | grep "package: name='app.kanakk.tracker'"
-          "$tools/aapt" dump xmltree Kanakk.apk AndroidManifest.xml | grep 'KanakkReceiver'
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias kanakk --ks-pass env:STORE_PASS --out Kanakk.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          unset STORE_PASS
+          "$tools/apksigner" verify --verbose --print-certs Kanakk.apk > certificate.txt
+          actual=$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}' certificate.txt)
+          expected=$(tr -d '[:space:]' < signing-cert.sha256)
+          [[ "$expected" =~ ^[a-f0-9]{64}$ && "$actual" == "$expected" ]] || { echo "::error::Signing certificate mismatch"; exit 1; }
+          echo "Verified signing certificate $actual"
+          "$tools/aapt" dump badging Kanakk.apk > package.txt
+          grep -F "package: name='app.kanakk.personal' versionCode='$VERSION_CODE'" package.txt
+          "$tools/aapt" dump xmltree Kanakk.apk AndroidManifest.xml > manifest.txt
+          grep KanakkReceiver manifest.txt
+          sha256sum Kanakk.apk
       - uses: actions/upload-artifact@v7
         with:
           archive: false
           path: Kanakk.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Build a separate install for testing without uninstalling the old debug app
-        run: |
-          ./gradlew --no-daemon -PparallelInstall :app:assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk Kanakk-Daily.apk
-          tools="$ANDROID_HOME/build-tools/35.0.0"
-          "$tools/apksigner" verify --verbose Kanakk-Daily.apk
-          "$tools/aapt" dump badging Kanakk-Daily.apk | grep "package: name='app.kanakk.tracker.daily'"
-          "$tools/aapt" dump xmltree Kanakk-Daily.apk AndroidManifest.xml | grep 'KanakkReceiver'
-      - uses: actions/upload-artifact@v7
-        with:
-          archive: false
-          path: Kanakk-Daily.apk
-          if-no-files-found: error
-          retention-days: 30
+

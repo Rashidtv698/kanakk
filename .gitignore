@@ -13,3 +13,12 @@ local.properties
 *.aab
 keystore.properties
 .env*
+
+/.kanakk-private/
+*.p12
+*.pfx
+*.password
+*.db-*
+*.kanakk-backup
+
+

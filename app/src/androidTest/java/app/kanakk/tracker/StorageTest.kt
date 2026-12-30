@@ -11,6 +11,30 @@ import java.time.YearMonth
 
 @RunWith(AndroidJUnit4::class)
 class StorageTest {
+    @Test fun importTwicePreservesExistingRows() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "import-${System.nanoTime()}.db"
+        val db = Store.open(context, name)
+        val old = android.database.sqlite.SQLiteDatabase.create(null as android.database.sqlite.SQLiteDatabase.CursorFactory?)
+        try {
+            old.version = 1
+            old.execSQL("CREATE TABLE Category (id INTEGER, name TEXT, color INTEGER)")
+            old.execSQL("CREATE TABLE Expense (id INTEGER, paise INTEGER, category INTEGER, day INTEGER, note TEXT, created INTEGER)")
+            old.execSQL("INSERT INTO Category VALUES (42, ?, 1)", arrayOf("Canteen"))
+            old.execSQL("INSERT INTO Expense VALUES (1, 1000, 42, 20819, ?, 123)", arrayOf("Tea"))
+            val repo = Repository(db.dao())
+            val date = java.time.LocalDate.ofEpochDay(20819)
+            repo.save(Purchase(2500, repo.categories.first().first().id, date))
+            assertEquals(1, importRows(db, old))
+            assertEquals(0, importRows(db, old))
+            assertEquals(3500L, repo.month(YearMonth.from(date)).first().total)
+        } finally {
+            old.close()
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun restartEditDelete() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "test-${System.nanoTime()}.db"
@@ -44,4 +68,5 @@ class StorageTest {
         }
     }
 }
+
 

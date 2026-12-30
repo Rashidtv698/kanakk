@@ -44,6 +44,9 @@ interface ExpenseDao {
         return true
     }
 
+    @Query("SELECT EXISTS(SELECT 1 FROM Expense WHERE sourceKey = :key)")
+    suspend fun hasSourceKey(key: String): Boolean
+
     @Insert suspend fun insert(expense: Expense): Long
     @Insert suspend fun addCategory(category: Category): Long
 
@@ -101,5 +104,6 @@ class Repository(private val dao: ExpenseDao) {
     suspend fun delete(id: Long) = check(dao.remove(id) == 1)
     suspend fun addCategory(name: String) = dao.addCategory(Category(name = name, color = 0xFF649A59))
 }
+
 
 
