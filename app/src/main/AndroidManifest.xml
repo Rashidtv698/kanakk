@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:allowBackup="false" android:label="Kanakk" android:icon="@drawable/kanakk"
+    <application android:allowBackup="false" android:label="${appLabel}" android:icon="@drawable/kanakk"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true"
             android:windowSoftInputMode="adjustResize">
@@ -9,10 +9,10 @@
             </intent-filter>
         </activity>
         <activity android:name=".QuickEntryActivity" android:exported="false"
-            android:excludeFromRecents="true" android:taskAffinity="app.kanakk.tracker.entry"
+            android:excludeFromRecents="true" android:taskAffinity="${applicationId}.entry"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:windowSoftInputMode="stateAlwaysVisible|adjustResize"/>
-        <receiver android:name=".KanakkReceiver" android:exported="false" android:label="Kanakk">
+        <receiver android:name=".KanakkReceiver" android:exported="false" android:label="${appLabel}">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>

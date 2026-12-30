@@ -10,8 +10,11 @@ android {
         applicationId = "app.kanakk.tracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+        val parallelInstall = providers.gradleProperty("parallelInstall").isPresent
+        if (parallelInstall) applicationId = "app.kanakk.tracker.daily"
+        manifestPlaceholders["appLabel"] = if (parallelInstall) "Kanakk Daily" else "Kanakk"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {

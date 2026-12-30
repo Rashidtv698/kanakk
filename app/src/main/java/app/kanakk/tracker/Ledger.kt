@@ -32,6 +32,7 @@ fun YearMonth.days() = atDay(1).toEpochDay()..atEndOfMonth().toEpochDay()
 class Ledger(val entries: List<Purchase>) {
     val total = entries.sumOf { it.paise }
     val daily = entries.groupBy { it.date }
+    fun spentOn(date: LocalDate): Long = daily[date].orEmpty().sumOf { it.paise }
     val categories = entries.groupBy { it.category }.mapValues { (_, items) -> items.sumOf { it.paise } }
         .toList().sortedByDescending { it.second }
 }
@@ -41,3 +42,6 @@ fun repeatedPreset(previous: Long?, now: Long): Boolean =
 
 fun <T> List<T>.moveButton(from: Int, to: Int): List<T> =
     toMutableList().apply { add(to, removeAt(from)) }
+
+fun <T> List<T>.withoutButton(index: Int): List<T> =
+    toMutableList().apply { removeAt(index) }

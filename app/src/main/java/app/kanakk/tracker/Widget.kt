@@ -22,6 +22,7 @@ import androidx.glance.unit.ColorProvider
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import org.json.JSONArray
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -71,7 +72,8 @@ class KanakkReceiver : GlanceAppWidgetReceiver() {
 class KanakkWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val repo = Repository(Store.shared(context).dao())
-        val month = YearMonth.now()
+        val today = LocalDate.now()
+        val month = YearMonth.from(today)
         val buttons = context.shortcuts(repo.categories.first())
         val expenses = repo.month(month)
         val initial = buttons.first()
@@ -81,9 +83,17 @@ class KanakkWidget : GlanceAppWidget() {
             val ledger by expenses.collectAsState(initialLedger)
             Column(GlanceModifier.fillMaxSize().background(Color(0xFF064E40)).padding(10.dp)) {
                 val heading = month.format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH))
-                Text("$heading    ${rupees(ledger.total)}",
-                    modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity<MainActivity>()).padding(8.dp),
-                    style = TextStyle(color = ColorProvider(Color.White), fontWeight = FontWeight.Bold, fontSize = 19.sp))
+                Column(GlanceModifier.fillMaxWidth().clickable(actionStartActivity<MainActivity>()).padding(4.dp)) {
+                    Text("Today    ${rupees(ledger.spentOn(today))}",
+                        style = TextStyle(color = ColorProvider(Color.White), fontWeight = FontWeight.Bold, fontSize = 19.sp))
+                    Text("$heading    ${rupees(ledger.total)}",
+                        style = TextStyle(color = ColorProvider(Color(0xFFB4EDCC)), fontSize = 15.sp))
+                }
+                if (current.isEmpty()) {
+                    Text("+ Add expense", modifier = GlanceModifier.fillMaxWidth()
+                        .background(Color(0xFFB4EDCC)).clickable(actionStartActivity<QuickEntryActivity>()).padding(12.dp),
+                        style = TextStyle(color = ColorProvider(Color(0xFF064E40)), fontWeight = FontWeight.Bold))
+                }
                 current.chunked(2).forEach { pair ->
                     Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
                         pair.forEach { button ->

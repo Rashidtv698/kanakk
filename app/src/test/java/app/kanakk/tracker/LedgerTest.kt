@@ -5,6 +5,24 @@ import org.junit.Test
 import java.time.YearMonth
 
 class LedgerTest {
+    @Test fun dailySpendingUsesThePurchaseDate() {
+        val today = YearMonth.of(2027, 1).atDay(2)
+        val ledger = Ledger(listOf(Purchase(1050, 1, today), Purchase(2000, 2, today),
+            Purchase(7000, 1, today.minusDays(1))))
+        assertEquals(3050L, ledger.spentOn(today))
+        assertEquals(7000L, ledger.spentOn(today.minusDays(1)))
+        assertEquals(0L, ledger.spentOn(today.plusDays(1)))
+        assertEquals(10050L, ledger.total)
+    }
+
+    @Test fun deleteOnlySelectedShortcut() {
+        val buttons = listOf("Tea", "Bus", "Tea")
+        assertEquals(listOf("Bus", "Tea"), buttons.withoutButton(0))
+        assertEquals(listOf("Tea", "Bus"), buttons.withoutButton(2))
+        assertTrue(listOf("Tea").withoutButton(0).isEmpty())
+        assertEquals(3, buttons.size)
+    }
+
     @Test fun doubleTaps() {
         assertFalse(repeatedPreset(null, 2000))
         assertTrue(repeatedPreset(2000, 2001))

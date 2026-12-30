@@ -69,6 +69,7 @@ private fun Dashboard(vm: Tracker, theme: String) {
     val pages = listOf("Home", "History", "Add", "Insights", "Settings")
     val icons = listOf(Icons.Default.Home, Icons.Default.List, Icons.Default.Add, Icons.Default.DateRange, Icons.Default.Settings)
     val current = YearMonth.from(today)
+    LaunchedEffect(today) { refreshWidgets(vm.getApplication()) }
     fun add() {
         editing = Draft(categories.first().id, if (month == current) today else month.atEndOfMonth())
     }
@@ -109,11 +110,13 @@ private fun Dashboard(vm: Tracker, theme: String) {
                         item {
                             Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF064E40), contentColor = Color.White) {
                                 Column(Modifier.fillMaxWidth().padding(22.dp)) {
-                                    Text("Total spent")
-                                    Text(rupees(ledger.total), fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
-                                    Spacer(Modifier.height(14.dp))
-                                    Text(if (month == current) "Today   " + rupees(ledger.daily[today].orEmpty().sumOf { it.paise })
-                                        else "${ledger.entries.size} purchases")
+                                    Text(if (month == current) "Spent today" else "Spent this month")
+                                    val primary = if (month == current) ledger.spentOn(today) else ledger.total
+                                    Text(rupees(primary), fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(12.dp))
+                                    Text(if (month == current) "This month   " + rupees(ledger.total)
+                                        else "${ledger.entries.size} purchases",
+                                        color = Color(0xFFB4EDCC), fontSize = 18.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }

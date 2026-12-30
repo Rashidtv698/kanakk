@@ -8,6 +8,10 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -55,6 +59,7 @@ fun WidgetSettings(categories: List<Category>) {
     val saved by remember(categories) { context.shortcuts(categories) }.collectAsStateWithLifecycle(emptyList())
     var buttons by remember(saved) { mutableStateOf(saved) }
     var editing by remember { mutableIntStateOf(-1) }
+    var deleting by remember { mutableIntStateOf(-1) }
     fun save(list: List<Shortcut>) {
         buttons = list
         scope.launch { context.storeShortcuts(list) }
@@ -77,19 +82,39 @@ fun WidgetSettings(categories: List<Category>) {
                 }
             }) {
                 TextButton({ editing = index }, Modifier.weight(1f)) { Text("☰   ${button.title}") }
-                TextButton({ save(buttons.moveButton(index, index - 1)) },
-                    enabled = index > 0) { Text("↑") }
-                TextButton({ save(buttons.moveButton(index, index + 1)) },
-                    enabled = index < buttons.lastIndex) { Text("↓") }
+                IconButton({ save(buttons.moveButton(index, index - 1)) },
+                    enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, "Move up") }
+                IconButton({ save(buttons.moveButton(index, index + 1)) },
+                    enabled = index < buttons.lastIndex) { Icon(Icons.Default.KeyboardArrowDown, "Move down") }
+                IconButton({ deleting = index }) {
+                    Icon(Icons.Default.Delete, "Delete ${button.title}", tint = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }
-    val current = buttons.getOrNull(editing) ?: return
+    if (buttons.size < 6) {
+        OutlinedButton({ editing = buttons.size }) { Text("+ Add button") }
+    }
+    buttons.getOrNull(deleting)?.let { target ->
+        AlertDialog(onDismissRequest = { deleting = -1 },
+            title = { Text("Delete ${target.title} button?") },
+            text = { Text("This removes the shortcut from your widget. Saved expenses stay in History.") },
+            dismissButton = { TextButton({ deleting = -1 }) { Text("Cancel") } },
+            confirmButton = {
+                TextButton({
+                    save(buttons.withoutButton(deleting))
+                    deleting = -1
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            })
+    }
+    if (editing < 0) return
+    val adding = editing == buttons.size
+    val current = if (adding) Shortcut("", categories.first().id) else buttons.getOrNull(editing) ?: return
     var label by remember(current) { mutableStateOf(current.label) }
     var amount by remember(current) { mutableStateOf(current.paise?.let { decimal(it) }.orEmpty()) }
     var category by remember(current) { mutableLongStateOf(current.category) }
     var expanded by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = { editing = -1 }, title = { Text("Widget button") },
+    AlertDialog(onDismissRequest = { editing = -1 }, title = { Text(if (adding) "Add widget button" else "Edit widget button") },
         text = {
             Column {
                 OutlinedTextField(label, { label = it.take(14) }, label = { Text("Label") }, singleLine = true)
@@ -109,7 +134,8 @@ fun WidgetSettings(categories: List<Category>) {
         dismissButton = { TextButton({ editing = -1 }) { Text("Cancel") } },
         confirmButton = {
             Button({
-                save(buttons.toMutableList().apply { this[editing] = Shortcut(label.trim(), category, parsePaise(amount)) })
+                val shortcut = Shortcut(label.trim(), category, parsePaise(amount))
+                save(if (adding) buttons + shortcut else buttons.toMutableList().apply { this[editing] = shortcut })
                 editing = -1
             }, enabled = label.isNotBlank() && (amount.isBlank() || parsePaise(amount) != null)) { Text("Save") }
         })
