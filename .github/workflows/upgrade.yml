@@ -28,13 +28,13 @@ jobs:
         with:
           github-token: ${{ github.token }}
           name: Kanakk.apk
-          run-id: ${{ inputs.old_run || '52997178411' }}
+          run-id: ${{ inputs.old_run || '53003273324' }}
           path: old
       - uses: actions/download-artifact@v8
         with:
           github-token: ${{ github.token }}
           name: Kanakk.apk
-          run-id: ${{ inputs.new_run || '53003273324' }}
+          run-id: ${{ inputs.new_run || '53008498206' }}
           path: new
       - name: Verify both certificates and install over the old app
         run: |

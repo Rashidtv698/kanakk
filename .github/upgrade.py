@@ -333,3 +333,21 @@ tap("Close")
 show_widget()
 find("Voice entry")
 print("PASS voice preference survives restart, then restores both microphones")
+
+tap("↗")
+tap("Settings")
+find("Enable voice entry")
+for _ in range(2):
+    shell("input","swipe","510","1890","510","350","320")
+    time.sleep(1)
+find("Stored only on this phone")
+preview("presets")
+dump = adb("exec-out","uiautomator","dump","/dev/tty")
+assert "Kanakk Daily" not in dump
+left = [int(re.findall(r"\d+",find(label)["bounds"])[0]) for label in
+        ("Tea ₹10","Bus ₹20","Lunch ₹70","Petrol ₹100","Shopping","+ Add")]
+assert max(left) - min(left) <= 2, left
+tap("Tea ₹10")
+find("Edit widget button")
+tap("Cancel")
+print("PASS aligned preset labels, edit action, adaptive icon and removed transfer UI")

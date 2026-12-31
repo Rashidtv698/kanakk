@@ -27,6 +27,19 @@ public class Preview extends Activity {
         int size = Math.round(376 * getResources().getDisplayMetrics().density);
         FrameLayout root = new FrameLayout(this);
         root.addView(widget, new FrameLayout.LayoutParams(size,Math.round(276 * getResources().getDisplayMetrics().density),Gravity.CENTER));
+        try {
+            android.graphics.drawable.Drawable icon = getPackageManager().getApplicationIcon("app.kanakk.personal");
+            if (!(icon instanceof android.graphics.drawable.AdaptiveIconDrawable))
+                throw new AssertionError("Expected an adaptive icon");
+            android.widget.ImageView logo = new android.widget.ImageView(this);
+            logo.setImageDrawable(icon);
+            int width = Math.round(144 * getResources().getDisplayMetrics().density);
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width,width,Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            params.topMargin = width / 2;
+            root.addView(logo,params);
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            throw new AssertionError(e);
+        }
         setContentView(root);
         host.startListening();
     }
