@@ -40,13 +40,15 @@ class Tracker(app: Application) : AndroidViewModel(app) {
     val busy = MutableStateFlow(false)
     val error = MutableStateFlow<String?>(null)
 
-    internal fun write(action: suspend () -> Unit) {
+    internal fun write(afterRefresh: () -> Unit = {}, action: suspend () -> Unit) {
         if (!busy.compareAndSet(false, true)) return
         error.value = null
         viewModelScope.launch {
             try {
                 action()
+                // Closing QuickEntryActivity clears this scope, so request the refresh first.
                 refreshWidgets(getApplication())
+                afterRefresh()
             }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { error.value = "Couldn’t save changes. Please try again." }
@@ -54,10 +56,9 @@ class Tracker(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun save(item: Purchase, done: () -> Unit) = write {
+    fun save(item: Purchase, done: () -> Unit) = write(afterRefresh = done) {
         repo.save(item)
         month.value = YearMonth.from(item.date)
-        done()
     }
     fun delete(id: Long, done: () -> Unit) = write { repo.delete(id); done() }
     fun transfer(uri: android.net.Uri) = write {

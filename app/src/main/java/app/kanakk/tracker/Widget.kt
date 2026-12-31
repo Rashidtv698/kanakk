@@ -102,7 +102,7 @@ class KanakkWidget : GlanceAppWidget() {
             val brand = if (small) 34.dp else 43.dp
             // Reserve the rows first so taller launchers don't distribute extra space between presets.
             val rowHeight = ((size.height - brand - 10.dp - 62.dp) / rows.toFloat() - 2.dp)
-                .coerceIn(32.dp,48.dp)
+                .coerceIn(32.dp,if(small) 42.dp else 48.dp)
             val white = ColorProvider(Color.White)
             val open = actionStartActivity<MainActivity>()
             Column(GlanceModifier.fillMaxSize().cornerRadius(22.dp).background(palette.background)
@@ -136,7 +136,7 @@ class KanakkWidget : GlanceAppWidget() {
                                 val value = rupees(amount)
                                 val available = (size.width.value - (if(narrow) 45 else 60)) / 2f
                                 val fit = (available / (.59f * value.length) / context.resources.configuration.fontScale).toInt()
-                                val font = fit.coerceIn(9,if(small) 25 else if(narrow) 27 else 34)
+                                val font = fit.coerceIn(9,if(narrow) 27 else if(small) 31 else 34)
                                 Text(value,style = TextStyle(color = white,fontSize = font.sp,fontWeight = FontWeight.Bold),maxLines = 1)
                             }
                         }
