@@ -27,9 +27,7 @@ val Night = staticCompositionLocalOf { false }
 private val paper = Color(0xFFFFFBF2)
 private val darkPaper = Color(0xFF051F1A)
 
-@Composable
-fun Monsoon(dark: Boolean, content: @Composable () -> Unit) {
-    val palette = if (dark) darkColorScheme(
+internal fun monsoonPalette(dark: Boolean) = if (dark) darkColorScheme(
         primary = Lime, onPrimary = Ink, secondary = Color(0xFF99E0C5),
         background = darkPaper, surface = darkPaper, onSurface = Color(0xFFF5F9ED),
         onBackground = Color(0xFFF5F9ED), surfaceContainer = Color(0xFF10362E),
@@ -45,6 +43,9 @@ fun Monsoon(dark: Boolean, content: @Composable () -> Unit) {
         surfaceContainerHigh = paper, outline = Color(0xFF779285), outlineVariant = Color(0xFFDDDCD1),
         surfaceTint = Color.Transparent
     )
+@Composable
+fun Monsoon(dark: Boolean, content: @Composable () -> Unit) {
+    val palette = monsoonPalette(dark)
     CompositionLocalProvider(Night provides dark) {
         MaterialTheme(colorScheme = palette, shapes = Shapes(small = RoundedCornerShape(12.dp),
             medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(21.dp)), content = content)
@@ -62,6 +63,7 @@ fun illustration(label: String, fallback: String = ""): Int {
         s in listOf("shopping","groceries","grocery") -> R.drawable.pic_shop
         s in listOf("bills","bill","rent","internet","electricity") -> R.drawable.pic_bills
         s in listOf("phone","recharge","mobile") -> R.drawable.pic_phone
+        s in listOf("entertainment","movie","movies","cinema","film","theatre","theater","ott") -> R.drawable.pic_movie
         s == "more" -> R.drawable.pic_more
         fallback.isNotBlank() -> illustration(fallback)
         else -> R.drawable.pic_other
@@ -69,6 +71,7 @@ fun illustration(label: String, fallback: String = ""): Int {
 }
 
 fun pastel(icon: Int) = when(icon) {
+    R.drawable.pic_movie -> Color(0xFFFFDFE9)
     R.drawable.pic_tea, R.drawable.pic_phone -> Color(0xFFDDF5D6)
     R.drawable.pic_bus, R.drawable.pic_hands -> Color(0xFFF0E3FB)
     R.drawable.pic_fuel -> Color(0xFFFFE6DA)

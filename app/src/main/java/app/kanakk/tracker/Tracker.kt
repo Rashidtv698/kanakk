@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.*
 import java.time.YearMonth
 
 internal val Context.preferences by preferencesDataStore("settings")
-private val themeKey = stringPreferencesKey("theme")
+internal val themeKey = stringPreferencesKey("theme")
 
 class Tracker(app: Application) : AndroidViewModel(app) {
     private val db = Store.shared(app)

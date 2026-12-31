@@ -176,7 +176,16 @@ fun Settings(vm: Tracker, theme: String, categories: List<Category>, busy: Boole
         }
         HorizontalDivider()
         Text("Categories", style = MaterialTheme.typography.titleMedium)
-        Text(categories.joinToString("  ·  ") { it.name })
+        categories.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { category ->
+                    Row(Modifier.weight(1f),verticalAlignment = Alignment.CenterVertically) {
+                        Pic(illustration(category.name),30.dp)
+                        Text(category.name,Modifier.padding(start = 7.dp),fontSize = 14.sp)
+                    }
+                }
+            }
+        }
         OutlinedTextField(name, { name = it.take(30) }, singleLine = true, isError = duplicate,
             label = { Text(if (duplicate) "Already exists" else "New category") })
         Button({ vm.add(name.trim()) { name = "" } }, enabled = name.isNotBlank() && !duplicate && !busy) {
@@ -195,7 +204,3 @@ fun Settings(vm: Tracker, theme: String, categories: List<Category>, busy: Boole
         Text("Clearing app data, uninstalling Kanakk or losing the phone can erase your history.")
     }
 }
-
-
-
-

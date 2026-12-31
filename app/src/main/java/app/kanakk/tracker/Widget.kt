@@ -79,51 +79,63 @@ class KanakkWidget : GlanceAppWidget() {
         val month = YearMonth.from(today)
         val categories = repo.categories.first()
         val buttons = context.shortcuts(categories)
-        val theme = context.preferences.data.first()[stringPreferencesKey("theme")]
-        val dark = theme == "Dark" || (theme != "Light" && context.resources.configuration.uiMode and 48 == 32)
-        val scene = Hills.header(dark)
+        val theme = context.preferences.data.map { it[themeKey] }.distinctUntilChanged()
+        val initialTheme = theme.first()
         val expenses = repo.month(month)
         val initial = buttons.first()
         val initialLedger = expenses.first()
         provideContent {
             val current by buttons.collectAsState(initial)
             val ledger by expenses.collectAsState(initialLedger)
+            val appearance by theme.collectAsState(initialTheme)
+            val systemDark = context.resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            val dark = appearance == "Dark" || (appearance != "Light" && systemDark)
+            val palette = monsoonPalette(dark)
             val size = LocalSize.current
             val small = size.height < 290.dp
             val narrow = size.width < 280.dp
-            val header = if(small) 80.dp else if(size.height < 345.dp) 105.dp else 134.dp
+            val rows = ((current.size + 1) / 2).coerceAtLeast(1)
+            val brand = if (small) 0.dp else if (size.height < 345.dp) 35.dp else 43.dp
+            val header = (size.height - brand - 14.dp - 60.dp * rows.toFloat())
+                .coerceIn(if(small) 68.dp else if(size.height < 345.dp) 86.dp else 116.dp, size.height * .48f)
             val white = ColorProvider(Color.White)
-            val ink = ColorProvider(Ink)
             val open = actionStartActivity<MainActivity>()
-            Column(GlanceModifier.fillMaxSize().cornerRadius(22.dp).background(if(dark) Color(0xFF062C26) else Pine)) {
-                Box(GlanceModifier.fillMaxWidth().height(header).clickable(open)) {
-                    Image(ImageProvider(scene),null,GlanceModifier.fillMaxSize(),contentScale = ContentScale.FillBounds)
-                    Column(GlanceModifier.fillMaxSize().padding(horizontal = 14.dp,vertical = if(small) 4.dp else 10.dp)) {
-                        Row(GlanceModifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
-                            Image(ImageProvider(R.drawable.leaf_mark),null,GlanceModifier.size(if(small) 21.dp else 26.dp))
-                            Text(" Kanakk",GlanceModifier.defaultWeight(),style = TextStyle(color = white,fontSize = if(small) 16.sp else 21.sp,fontWeight = FontWeight.Bold))
-                            Text("↗",style = TextStyle(color = white,fontSize = 19.sp,fontWeight = FontWeight.Bold))
-                        }
-                        Spacer(GlanceModifier.height(if(small) 2.dp else 9.dp))
-                        Row(GlanceModifier.fillMaxWidth()) {
-                            val heading = month.format(DateTimeFormatter.ofPattern(if(narrow) "MMM" else "MMMM",Locale.ENGLISH))
-                            listOf("Today" to ledger.spentOn(today), heading to ledger.total).forEachIndexed { index, (label, amount) ->
-                                if(index == 1) {
-                                    Spacer(GlanceModifier.width(1.dp).height(if(small) 33.dp else 44.dp).background(Color(0x99FFFFFF)))
-                                    Spacer(GlanceModifier.width(12.dp))
-                                }
-                                Column(GlanceModifier.defaultWeight()) {
-                                    Text(label,style = TextStyle(color = white,fontSize = 12.sp,fontWeight = FontWeight.Medium),maxLines = 1)
-                                    val value = rupees(amount)
-                                    val font = when { value.length > 10 -> 11; value.length > 7 -> 14; small || narrow -> 17; else -> 23 }
-                                    Text(value,style = TextStyle(color = white,fontSize = font.sp,fontWeight = FontWeight.Bold),maxLines = 1)
-                                }
+            Column(GlanceModifier.fillMaxSize().cornerRadius(22.dp).background(palette.background)
+                .padding(horizontal = 7.dp,vertical = 4.dp)) {
+                if (!small) {
+                    Row(GlanceModifier.fillMaxWidth().height(brand).clickable(open).padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Image(ImageProvider(R.drawable.leaf_mark),null,GlanceModifier.size(25.dp))
+                        Text(" Kanakk",GlanceModifier.defaultWeight(),style = TextStyle(color = ColorProvider(palette.onSurface),
+                            fontSize = 21.sp,fontWeight = FontWeight.Bold))
+                        Text("↗",style = TextStyle(color = ColorProvider(palette.primary),fontSize = 21.sp,fontWeight = FontWeight.Bold))
+                    }
+                }
+                Box(GlanceModifier.fillMaxWidth().height(header).cornerRadius(16.dp).clickable(open)) {
+                    Image(ImageProvider(Hills.header(dark)),null,GlanceModifier.fillMaxSize(),contentScale = ContentScale.FillBounds)
+                    Row(GlanceModifier.fillMaxSize().background(Color(0x35002D24)).padding(horizontal = if(narrow) 7.dp else 12.dp,
+                        vertical = if(small) 3.dp else 6.dp),verticalAlignment = Alignment.CenterVertically) {
+                        val heading = month.format(DateTimeFormatter.ofPattern(if(narrow) "MMM" else "MMMM",Locale.ENGLISH))
+                        listOf("Today" to ledger.spentOn(today), heading to ledger.total).forEachIndexed { index, (label, amount) ->
+                            if(index == 1) {
+                                Spacer(GlanceModifier.width(1.dp).height(if(small) 43.dp else 56.dp).background(Color(0x99FFFFFF)))
+                                Spacer(GlanceModifier.width(if(narrow) 6.dp else 10.dp))
+                            }
+                            Column(GlanceModifier.defaultWeight()) {
+                                Text(label,style = TextStyle(color = white,fontSize = if(small || narrow) 14.sp else 17.sp,
+                                    fontWeight = FontWeight.Bold),maxLines = 1)
+                                val value = rupees(amount)
+                                val available = (size.width.value - (if(narrow) 45 else 60)) / 2f
+                                val fit = (available / (.59f * value.length) / context.resources.configuration.fontScale).toInt()
+                                val font = fit.coerceIn(9,if(small) 25 else if(narrow) 27 else 34)
+                                Text(value,style = TextStyle(color = white,fontSize = font.sp,fontWeight = FontWeight.Bold),maxLines = 1)
                             }
                         }
                     }
                 }
                 val tiles = current.ifEmpty { listOf(Shortcut("+ Add",categories.first().id)) }
-                Column(GlanceModifier.fillMaxWidth().defaultWeight().padding(horizontal = 7.dp,vertical = 4.dp)) {
+                Column(GlanceModifier.fillMaxWidth().defaultWeight().padding(top = 3.dp)) {
                     tiles.chunked(2).forEach { pair ->
                         Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
                             pair.forEach { button ->
@@ -131,16 +143,19 @@ class KanakkWidget : GlanceAppWidget() {
                                 val action = if (button.paise == null) actionStartActivity<QuickEntryActivity>(params)
                                     else actionRunCallback<SavePreset>(params)
                                 val icon = illustration(button.label,categories.find { it.id == button.category }?.name.orEmpty())
-                                Box(GlanceModifier.defaultWeight().fillMaxHeight().padding(3.dp)) {
-                                    Row(GlanceModifier.fillMaxSize().cornerRadius(13.dp).background(pastel(icon)).clickable(action).padding(horizontal = 4.dp),
+                                val nightTile = dark && icon != R.drawable.pic_add
+                                val ink = ColorProvider(if(nightTile) palette.onSurface else Ink)
+                                val background = if(nightTile) palette.surfaceContainerHigh else pastel(icon)
+                                Box(GlanceModifier.defaultWeight().fillMaxHeight().padding(if(small) 2.dp else 3.dp),contentAlignment = Alignment.Center) {
+                                    Row(GlanceModifier.fillMaxWidth().height(((size.height - header - brand - 11.dp) / rows.toFloat() - 6.dp).coerceIn(31.dp,56.dp)).cornerRadius(13.dp).background(background).clickable(action).padding(horizontal = 4.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,verticalAlignment = Alignment.CenterVertically) {
-                                        Image(ImageProvider(icon),null,GlanceModifier.size(if(narrow) 22.dp else if(small) 27.dp else 36.dp))
+                                        Image(ImageProvider(icon),null,GlanceModifier.size(if(narrow || small) 22.dp else 29.dp))
                                         Spacer(GlanceModifier.width(if(narrow) 4.dp else 8.dp))
                                         Column {
                                             val title = if(button.label == "+ Add") "Add" else button.label
-                                            Text(title,style = TextStyle(color = ink,fontSize = if(narrow || small || title.length > 9) 12.sp else 15.sp,fontWeight = FontWeight.Bold),maxLines = 1)
+                                            Text(title,style = TextStyle(color = ink,fontSize = if(narrow || small || title.length > 9) 12.sp else 14.sp,fontWeight = FontWeight.Bold),maxLines = 1)
                                             button.paise?.let {
-                                                Text(rupees(it),style = TextStyle(color = ink,fontSize = if(narrow || small || it > 999999) 13.sp else 18.sp,fontWeight = FontWeight.Bold),maxLines = 1)
+                                                Text(rupees(it),style = TextStyle(color = ink,fontSize = if(narrow || small || it > 999999) 13.sp else 16.sp,fontWeight = FontWeight.Bold),maxLines = 1)
                                             }
                                         }
                                     }
