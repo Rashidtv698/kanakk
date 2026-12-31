@@ -28,13 +28,13 @@ jobs:
         with:
           github-token: ${{ github.token }}
           name: Kanakk.apk
-          run-id: ${{ inputs.old_run || '52806881604' }}
+          run-id: ${{ inputs.old_run || '52985242947' }}
           path: old
       - uses: actions/download-artifact@v8
         with:
           github-token: ${{ github.token }}
           name: Kanakk.apk
-          run-id: ${{ inputs.new_run || '52985242947' }}
+          run-id: ${{ inputs.new_run || '52991528941' }}
           path: new
       - name: Verify both certificates and install over the old app
         run: |
@@ -83,4 +83,3 @@ jobs:
         run: |
           tail -30 "$RUNNER_TEMP/emulator.log" || true
           adb logcat -d -s AndroidRuntime:E GlanceAppWidget:E | tail -60 || true
-
