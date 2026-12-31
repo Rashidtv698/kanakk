@@ -14,6 +14,24 @@ def adb(*args):
 def shell(*args):
     return adb("shell", *args)
 
+def preview(label):
+    # Only synthetic purchases on the CI emulator. No access to user devices.
+    import base64
+    import io
+    try:
+        from PIL import Image
+    except ImportError:
+        return
+    time.sleep(.5)
+    capture = subprocess.check_output(["adb", "exec-out", "screencap", "-p"], timeout=15)
+    frame = Image.open(io.BytesIO(capture)).convert("RGB")
+    frame.thumbnail((360,800))
+    data = io.BytesIO()
+    frame.save(data, "JPEG", quality=80)
+    encoded = base64.b64encode(data.getvalue()).decode()
+    for i in range(0,len(encoded),3000):
+        print("CI_IMAGE_" + label,encoded[i:i+3000])
+
 def find(label, mode="exact"):
     nodes = []
     for _ in range(5):
@@ -24,7 +42,7 @@ def find(label, mode="exact"):
         root = ET.fromstring(dump[dump.index("<hierarchy"):dump.index("</hierarchy>")+12])
         nodes = [node.attrib for node in root.iter("node")]
         for node in nodes:
-            if node.get("package") != package:
+            if node.get("package") not in (package, "test.kanakk.host"):
                 continue
             if mode == "input" and node.get("class") == "android.widget.EditText":
                 return node
@@ -32,7 +50,7 @@ def find(label, mode="exact"):
                 value = node.get(field, "")
                 if value == label or (mode == "contains" and label in value):
                     return node
-    print([(n.get("text"), n.get("content-desc"), n.get("class")) for n in nodes if n.get("package") == package])
+    print([(n.get("text"), n.get("content-desc"), n.get("class")) for n in nodes if n.get("package") in (package, "test.kanakk.host")])
     raise AssertionError("Missing " + label)
 
 def tap(label, mode="exact"):
@@ -45,7 +63,7 @@ assert shell("getprop", "ro.kernel.qemu") == "1"
 for setting in ("window_animation_scale","transition_animation_scale","animator_duration_scale"):
     shell("settings","put","global",setting,"0")
 shell("wm","size","1080x2400")
-shell("wm","density","350")
+shell("wm","density","400")
 assert "Success" in adb("install","old/Kanakk.apk")
 shell("am","start","-W","-n",activity)
 tap("Add expense")
@@ -61,7 +79,7 @@ shell("am","force-stop",package)
 assert "Success" in adb("install","-r","new/Kanakk.apk")
 shell("am","start","-W","-n",activity)
 find("₹123","contains")
-find("Spending by category")
+find("Spending breakdown")
 tap("Food","contains")
 find("Category total")
 find("₹123","contains")
@@ -163,4 +181,40 @@ wait_for_schedule(True)
 toggle_reminder()
 wait_for_schedule(False)
 print("PASS reminder scheduled, restored after restart and disabled")
+tap("Dark")
+tap("Home")
+find("Spent today")
+tap("Add expense")
+tap("7")
+tap("0")
+tap(".")
+tap("5")
+tap("1")
+tap("Backspace","contains")
+tap("Travel")
+preview("entry")
+tap("Save expense")
+find("₹693.50","contains")
+print("PASS keypad decimal, correction, category selection and updated daily spend")
+tap("Settings")
+tap("Light")
+tap("Home")
+find("₹693.50","contains")
+print("PASS both themes")
+preview("home")
+
+shell("am","start","-W","-n","test.kanakk.host/.Preview")
+find("Kanakk","contains")
+find("₹693.50","contains")
+preview("widget")
+tap("Tea","contains")
+find("₹703.50","contains")
+print("PASS home widget displayed and Tea preset updated totals")
+tap("Shopping","contains")
+find("Add expense")
+tap("2")
+tap("5")
+tap("Save expense")
+find("₹728.50","contains")
+print("PASS widget quick entry")
 
