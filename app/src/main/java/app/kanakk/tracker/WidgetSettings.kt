@@ -15,6 +15,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -80,8 +83,14 @@ fun WidgetSettings(categories: List<Category>) {
                     val destination = (index + (delta / size.height).roundToInt()).coerceIn(saved.indices)
                     buttons = saved.moveButton(index, destination)
                 }
-            }) {
-                TextButton({ editing = index }, Modifier.weight(1f)) { Pic(illustration(button.label,categories.find { it.id == button.category }?.name.orEmpty()),32.dp); Text("  ${button.title}") }
+            }, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = "Edit shortcut") { editing = index },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Pic(illustration(button.label, categories.find { it.id == button.category }?.name.orEmpty()), 34.dp)
+                    Text(button.title, style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
                 IconButton({ save(buttons.moveButton(index, index - 1)) },
                     enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, "Move up") }
                 IconButton({ save(buttons.moveButton(index, index + 1)) },
