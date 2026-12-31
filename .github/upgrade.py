@@ -344,8 +344,15 @@ find("Stored only on this phone")
 preview("presets")
 dump = adb("exec-out","uiautomator","dump","/dev/tty")
 assert "Kanakk Daily" not in dump
-left = [int(re.findall(r"\d+",find(label)["bounds"])[0]) for label in
-        ("Tea ₹10","Bus ₹20","Lunch ₹70","Petrol ₹100","Shopping","+ Add")]
+tree = ET.fromstring(dump[dump.index("<hierarchy"):dump.index("</hierarchy>")+12])
+def bounds(node):
+    return list(map(int,re.findall(r"\d+",node.get("bounds"))))
+top = bounds(find("Home screen widget"))[3]
+bottom = bounds(find("Stored only on this phone"))[1]
+labels = {"Tea ₹10","Bus ₹20","Lunch ₹70","Petrol ₹100","Shopping","+ Add"}
+rows = [n for n in tree.iter("node") if n.get("text") in labels and top < bounds(n)[1] < bottom]
+assert {n.get("text") for n in rows} == labels
+left = [bounds(n)[0] for n in rows]
 assert max(left) - min(left) <= 2, left
 tap("Tea ₹10")
 find("Edit widget button")
