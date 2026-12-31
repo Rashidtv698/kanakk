@@ -20,11 +20,13 @@ public class Preview extends Activity {
         sizes.putInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN);
         for (String key : new String[]{AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
                 AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT}) sizes.putInt(key,360);
+        sizes.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,260);
+        sizes.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,260);
         if (!manager.bindAppWidgetIdIfAllowed(id,receiver,sizes)) throw new AssertionError("Cannot bind widget");
         AppWidgetHostView widget = host.createView(this,id,manager.getAppWidgetInfo(id));
         int size = Math.round(376 * getResources().getDisplayMetrics().density);
         FrameLayout root = new FrameLayout(this);
-        root.addView(widget, new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
+        root.addView(widget, new FrameLayout.LayoutParams(size,Math.round(276 * getResources().getDisplayMetrics().density),Gravity.CENTER));
         setContentView(root);
         host.startListening();
     }
