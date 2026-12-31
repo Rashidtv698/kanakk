@@ -40,7 +40,7 @@ class QuickEntryActivity : ComponentActivity() {
                         val data = intent.getStringExtra("shortcut")?.let { org.json.JSONArray(it) }
                         categories.firstOrNull { it.id == data?.getLong(1) } ?: categories.first()
                     }
-                    Editor(tracker, Draft(category.id, LocalDate.now()), categories, busy) { finish() }
+                    Editor(tracker, Draft(category.id, LocalDate.now()), categories, busy, intent.getStringExtra("voice") == "yes") { finish() }
                 }
                 if (error != null) AlertDialog(onDismissRequest = { tracker.error.value = null },
                     text = { Text(error.orEmpty()) }, confirmButton = {

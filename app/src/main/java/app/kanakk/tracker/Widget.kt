@@ -109,6 +109,10 @@ class KanakkWidget : GlanceAppWidget() {
                         Image(ImageProvider(R.drawable.leaf_mark),null,GlanceModifier.size(25.dp))
                         Text(" Kanakk",GlanceModifier.defaultWeight(),style = TextStyle(color = ColorProvider(palette.onSurface),
                             fontSize = 21.sp,fontWeight = FontWeight.Bold))
+                        val voice = actionParametersOf(ActionParameters.Key<String>("voice") to "yes")
+                        Image(ImageProvider(R.drawable.pic_mic),"Voice entry",GlanceModifier.size(34.dp)
+                            .cornerRadius(17.dp).background(Lime).clickable(actionStartActivity<QuickEntryActivity>(voice)).padding(5.dp))
+                        Spacer(GlanceModifier.width(15.dp))
                         Text("↗",style = TextStyle(color = ColorProvider(palette.primary),fontSize = 21.sp,fontWeight = FontWeight.Bold))
                     }
                 }

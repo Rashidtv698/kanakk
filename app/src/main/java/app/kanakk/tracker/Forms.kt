@@ -31,7 +31,9 @@ data class Draft(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Editor(vm: Tracker, item: Draft, categories: List<Category>, busy: Boolean, close: () -> Unit) {
+fun Editor(vm: Tracker, item: Draft, categories: List<Category>, busy: Boolean, startVoice: Boolean = false, close: () -> Unit) {
+    var voice by rememberSaveable { mutableStateOf(startVoice) }
+    var correction by rememberSaveable { mutableStateOf(false) }
     val new = item.id == 0L
     var amount by rememberSaveable { mutableStateOf(item.amount) }
     var category by rememberSaveable { mutableLongStateOf(item.category) }
@@ -58,6 +60,10 @@ fun Editor(vm: Tracker, item: Draft, categories: List<Category>, busy: Boolean, 
             verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (new) "Add expense" else "Edit expense",Modifier.weight(1f),fontSize = 23.sp,fontWeight = FontWeight.Black)
+                if (new) IconButton({ voice = true },enabled = !busy,
+                    modifier = Modifier.background(Lime,CircleShape)) {
+                    Icon(painterResource(R.drawable.pic_mic),"Voice entry",tint = Ink)
+                }
                 if (!new) IconButton({ confirm = true },enabled = !busy) {
                     Icon(Icons.Default.Delete,"Delete expense",tint = MaterialTheme.colorScheme.error)
                 }
@@ -68,6 +74,7 @@ fun Editor(vm: Tracker, item: Draft, categories: List<Category>, busy: Boolean, 
                 Text("₹" + amount.ifEmpty { "0" },fontSize = size.sp,lineHeight = 64.sp,fontWeight = FontWeight.Black)
                 Box(Modifier.padding(start = 4.dp).size(3.dp,48.dp).background(Lime))
             }
+            if(correction && amount.isBlank()) Text("Enter the amount to continue",color = MaterialTheme.colorScheme.error)
             Text("Category",fontWeight = FontWeight.Bold)
             (tiles + listOf<Category?>(null)).chunked(4).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -136,6 +143,15 @@ fun Editor(vm: Tracker, item: Draft, categories: List<Category>, busy: Boolean, 
             }
         }
     }
+    if(voice) VoiceDialog({ voice = false }) { suggestion ->
+        amount = suggestion.amount.orEmpty()
+        correction = amount.isEmpty()
+        replaceAmount = !correction
+        val target = active.find { it.name.equals(suggestion.category,true) }
+        category = target?.id ?: active.find { it.name == "Other" }?.id ?: category
+        if(suggestion.note.isNotBlank()) note = suggestion.note
+        voice = false
+    }
     if (noteOpen) {
         var draft by rememberSaveable { mutableStateOf(note) }
         AlertDialog(onDismissRequest = { noteOpen = false },title = { Text("Expense note") },
@@ -174,6 +190,9 @@ fun Settings(vm: Tracker, theme: String, categories: List<Category>, busy: Boole
                 }
             }
         }
+        HorizontalDivider()
+        Text("Voice language",style = MaterialTheme.typography.titleMedium)
+        VoiceLanguage()
         HorizontalDivider()
         Text("Categories", style = MaterialTheme.typography.titleMedium)
         categories.chunked(2).forEach { pair ->
