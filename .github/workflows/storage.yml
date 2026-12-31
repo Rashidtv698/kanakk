@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/storage.yml'
       - 'app/src/androidTest/**'
+      - 'app/src/main/java/app/kanakk/tracker/Widget.kt'
+      - 'app/src/main/java/app/kanakk/tracker/Forms.kt'
       - 'app/src/main/java/app/kanakk/tracker/DailyImport.kt'
       - 'app/src/main/java/app/kanakk/tracker/Storage.kt'
   workflow_dispatch:

@@ -98,7 +98,7 @@ fun CategoryChart(ledger: Ledger, names: Map<Long, Category>, open: (Long) -> Un
                 parts.none { rupees(it.second).length > 9 }) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 138.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                    ring(Modifier.size((maxWidth * .385f).coerceAtMost(175.dp)))
+                    ring(Modifier.size((this@BoxWithConstraints.maxWidth * .385f).coerceAtMost(175.dp)))
                     legend(Modifier.weight(1f))
                 }
             } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
