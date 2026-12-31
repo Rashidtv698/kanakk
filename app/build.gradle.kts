@@ -46,5 +46,7 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
 
-
-
+// Both variants export the same Room schema. Avoid reading a partially written file.
+tasks.matching { it.name == "kspDebugKotlin" }.configureEach {
+    mustRunAfter("kspReleaseKotlin")
+}
