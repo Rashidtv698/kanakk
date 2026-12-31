@@ -33,9 +33,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val theme by tracker.theme.collectAsStateWithLifecycle("System")
             val dark = theme == "Dark" || (theme == "System" && isSystemInDarkTheme())
-            MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF82DFB4))
-                else lightColorScheme(primary = Color(0xFF00694E), background = Color(0xFFF7F8F4),
-                    secondaryContainer = Color(0xFFD1F2DF), surface = Color(0xFFF7F8F4))) {
+            Monsoon(dark) {
                 Dashboard(tracker, theme)
             }
         }
@@ -69,9 +67,15 @@ private fun Dashboard(vm: Tracker, theme: String) {
     var filter by rememberSaveable { mutableStateOf<Long?>(null) }
     var annual by rememberSaveable { mutableStateOf(false) }
     var year by rememberSaveable { mutableIntStateOf(month.year) }
-    val ledger = remember(allEntries, page, filter) {
-        if (page == 1 && filter != null) allEntries?.let { data ->
-            Ledger(data.entries.filter { it.category == filter })
+    var query by rememberSaveable { mutableStateOf("") }
+    var search by rememberSaveable { mutableStateOf(false) }
+    val ledger = remember(allEntries, page, filter, query, categories) {
+        if (page == 1 && (filter != null || query.isNotBlank())) allEntries?.let { data ->
+            Ledger(data.entries.filter { row ->
+                (filter == null || row.category == filter) && (query.isBlank() ||
+                    row.note.contains(query, true) || categories.any { it.id == row.category && it.name.contains(query,true) } ||
+                    decimal(row.paise).contains(query))
+            })
         } else allEntries
     }
     fun openCategory(id: Long) {
@@ -79,8 +83,6 @@ private fun Dashboard(vm: Tracker, theme: String) {
         page = 1
     }
     var editing by rememberSaveable { mutableStateOf<Draft?>(null) }
-    val pages = listOf("Home", "History", "Add", "Insights", "Settings")
-    val icons = listOf(Icons.Default.Home, Icons.Default.List, Icons.Default.Add, Icons.Default.DateRange, Icons.Default.Settings)
     val current = YearMonth.from(today)
     LaunchedEffect(today) {
         vm.routines.reconcile(today)
@@ -90,16 +92,12 @@ private fun Dashboard(vm: Tracker, theme: String) {
         editing = Draft(filter ?: categories.first().id, if (month == current) today else month.atEndOfMonth())
     }
     BackHandler(page != 0 && editing == null) {
-        if (filter != null) filter = null else page = 0
+        if (search) { search = false; query = "" } else if (filter != null) filter = null else page = 0
     }
     Scaffold(bottomBar = {
-        NavigationBar {
-            pages.forEachIndexed { i, label ->
-                if (i == 2) {
-                    FilledIconButton(onClick = { add() }, enabled = categories.isNotEmpty() && !busy,
-                        modifier = Modifier.size(52.dp)) { Icon(icons[i], "Add expense") }
-                } else NavigationBarItem(selected = page == i, onClick = { filter = null; page = i },
-                    icon = { Icon(icons[i], null) }, label = { Text(label, fontSize = 11.sp) })
+        Dock(page, categories.isNotEmpty() && !busy) { i ->
+            if (i == 2) add() else {
+                filter = null; query = ""; search = false; page = i
             }
         }
     }) { inset ->
@@ -110,10 +108,19 @@ private fun Dashboard(vm: Tracker, theme: String) {
             }
         } else key(page, month, filter, annual) {
             LazyColumn(Modifier.fillMaxSize().padding(inset).imePadding(),
-                contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                contentPadding = PaddingValues(horizontal = 15.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item {
-                    Text(if (page == 0) "Kanakk" else pages[page], style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        Brand(page != 0)
+                        if (page == 0) MonthPicker(month,current) { vm.month.value = it }
+                        if (page == 1) IconButton({ search = !search; query = "" }) {
+                            Icon(if (search) Icons.Default.Close else Icons.Default.Search,"Search history")
+                        }
+                    }
+                    if (page != 0) Text(when(page) { 1 -> "History"; 3 -> "Insights"; else -> "Settings" },
+                        style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+                    if (page == 1 && search) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+                        singleLine = true, label = { Text("Find a note, category or amount") })
                 }
                 if (page == 3) item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -135,59 +142,54 @@ private fun Dashboard(vm: Tracker, theme: String) {
                 } else if (page == 4) {
                     item { Settings(vm, theme, categories, busy) }
                 } else {
-                    item {
+                    if (page != 0) item {
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                             IconButton({ vm.month.value = month.minusMonths(1) }) { Icon(Icons.Default.KeyboardArrowLeft, "Previous month") }
-                            Text(month.format(monthFormat), style = MaterialTheme.typography.titleMedium)
+                            MonthPicker(month,current) { vm.month.value = it }
                             IconButton({ vm.month.value = month.plusMonths(1) }, enabled = month < current) {
                                 Icon(Icons.Default.KeyboardArrowRight, "Next month")
                             }
                         }
                     }
-                    if (page == 1 && filter != null) item {
-                        InputChip(selected = true, onClick = { filter = null },
-                            label = { Text(filter?.let { names[it]?.name } ?: "Category") },
-                            trailingIcon = { Icon(Icons.Default.Close, "Clear category filter") })
+                    if (page == 1) item {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(filter == null, { filter = null }, { Text("All") })
+                            categories.forEach { cat ->
+                                FilterChip(filter == cat.id, { filter = if (filter == cat.id) null else cat.id },
+                                    { Text(cat.name) }, leadingIcon = { Pic(illustration(cat.name),23.dp) })
+                            }
+                        }
                     }
                     if (ledger == null || categories.isEmpty()) item { CircularProgressIndicator() }
                     else {
                         item {
-                            Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF064E40), contentColor = Color.White) {
-                                Column(Modifier.fillMaxWidth().padding(22.dp)) {
-                                    Text(if (filter != null) "Category total" else if (month == current && page == 0) "Spent today" else "Spent this month")
-                                    val primary = if (month == current && page == 0) ledger.spentOn(today) else ledger.total
-                                    Text(rupees(primary), fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
-                                    Spacer(Modifier.height(12.dp))
-                                    Text(if (month == current && page == 0) "This month   " + rupees(ledger.total)
-                                        else if (month == current) "Today   " + rupees(ledger.spentOn(today))
-                                        else "${ledger.entries.size} purchases",
-                                        color = Color(0xFFB4EDCC), fontSize = 18.sp, fontWeight = FontWeight.Medium)
-                                }
-                            }
+                            val home = page == 0 && month == current
+                            SpendingHero(when {
+                                filter != null -> "Category total"
+                                query.isNotBlank() -> "Search results"
+                                home -> "Spent today"
+                                else -> "Spent this month"
+                            }, if(home) ledger.spentOn(today) else ledger.total,
+                                when {
+                                    home -> "This month   " + rupees(ledger.total)
+                                    month == current -> "Today   " + rupees(ledger.spentOn(today))
+                                    else -> "${ledger.entries.size} purchases"
+                                }, page == 0)
                         }
-                        if (page == 0) item {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton({ page = 5 }, Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) {
-                                    Text(if (pending.isEmpty()) "Recurring" else "Recurring (${pending.size} due)")
-                                }
-                                OutlinedButton({ page = 6 }, Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) {
-                                    Text("Lent & Borrowed")
-                                }
-                            }
-                        }
+                        if (page == 0) item { Shortcuts(pending.size) { page = it } }
                         if (page == 3) item { ComparisonPanel(vm, month, today, ledger) }
                         if (ledger.entries.isEmpty()) item {
                             Column(Modifier.fillMaxWidth().padding(vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("No purchases this month")
+                                Text(if(filter != null || query.isNotBlank()) "No matching purchases" else "No purchases this month")
                                 Button(onClick = { add() }, Modifier.padding(top = 12.dp)) { Text("Add expense") }
                             }
                         } else when (page) {
                             0 -> {
-                                item { CategoryChart(ledger, names, ::openCategory) }
+                                item { CategoryChart(ledger, names, ::openCategory, compact = true) }
                                 item {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Latest expenses", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                        TextButton({ page = 1 }) { Text("View all") }
+                                        Text("Recent expenses", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                                        TextButton({ page = 1 }) { Text("See all  ›") }
                                     }
                                 }
                                 items(ledger.entries.take(5), key = { it.id }) { entry ->
@@ -196,7 +198,7 @@ private fun Dashboard(vm: Tracker, theme: String) {
                             }
                             1 -> ledger.daily.forEach { (day, entries) ->
                                 item {
-                                    Row(Modifier.padding(top = 12.dp)) {
+                                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp)).padding(10.dp)) {
                                         Text(day.format(dayFormat), Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
                                         Text(rupees(entries.sumOf { it.paise }), fontWeight = FontWeight.Bold)
                                     }
@@ -224,14 +226,16 @@ private fun Dashboard(vm: Tracker, theme: String) {
 @Composable
 private fun Entry(entry: Purchase, category: Category?, showDate: Boolean, edit: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = edit).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(12.dp).background(Color(category?.color ?: 0xFF649A59), CircleShape))
+        Pic(illustration(entry.note,category?.name.orEmpty()))
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             val name = category?.name.orEmpty()
-            Text(entry.note.ifEmpty { name }, fontWeight = FontWeight.Medium)
-            val detail = listOfNotNull(name.takeIf { entry.note.isNotEmpty() }, entry.date.format(dayFormat).takeIf { showDate })
+            Text(entry.note.ifEmpty { name }, fontWeight = FontWeight.Bold)
+            val time = entry.created?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()) }
+                ?.takeIf { it.toLocalDate() == entry.date }?.format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))
+            val detail = listOfNotNull(name.takeIf { entry.note.isNotEmpty() }, time?.takeIf { !showDate || entry.date == LocalDate.now() } ?: entry.date.format(dayFormat).takeIf { showDate })
             if (detail.isNotEmpty()) Text(detail.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
         }
-        Text(rupees(entry.paise), fontWeight = FontWeight.Bold)
+        Text(rupees(entry.paise), fontWeight = FontWeight.Bold, fontSize = 18.sp)
     }
     HorizontalDivider()
 }

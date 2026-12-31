@@ -34,7 +34,7 @@ class QuickEntryActivity : ComponentActivity() {
             val error by tracker.error.collectAsStateWithLifecycle()
             val theme by tracker.theme.collectAsStateWithLifecycle("System")
             val dark = theme == "Dark" || theme == "System" && isSystemInDarkTheme()
-            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+            Monsoon(dark) {
                 if (categories.isNotEmpty()) {
                     val category = remember(categories) {
                         val data = intent.getStringExtra("shortcut")?.let { org.json.JSONArray(it) }
@@ -81,7 +81,7 @@ fun WidgetSettings(categories: List<Category>) {
                     buttons = saved.moveButton(index, destination)
                 }
             }) {
-                TextButton({ editing = index }, Modifier.weight(1f)) { Text("☰   ${button.title}") }
+                TextButton({ editing = index }, Modifier.weight(1f)) { Pic(illustration(button.label,categories.find { it.id == button.category }?.name.orEmpty()),32.dp); Text("  ${button.title}") }
                 IconButton({ save(buttons.moveButton(index, index - 1)) },
                     enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, "Move up") }
                 IconButton({ save(buttons.moveButton(index, index + 1)) },
@@ -140,4 +140,3 @@ fun WidgetSettings(categories: List<Category>) {
             }, enabled = label.isNotBlank() && (amount.isBlank() || parsePaise(amount) != null)) { Text("Save") }
         })
 }
-

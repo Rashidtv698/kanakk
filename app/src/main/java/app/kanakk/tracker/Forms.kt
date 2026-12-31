@@ -5,7 +5,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,6 +29,7 @@ data class Draft(
     val amount: String = "", val note: String = ""
 ) : java.io.Serializable
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Editor(vm: Tracker, item: Draft, categories: List<Category>, busy: Boolean, close: () -> Unit) {
     val new = item.id == 0L
@@ -31,46 +41,108 @@ fun Editor(vm: Tracker, item: Draft, categories: List<Category>, busy: Boolean, 
     var expanded by remember { mutableStateOf(false) }
     val paise = parsePaise(amount)
     val context = LocalContext.current
-    AlertDialog(onDismissRequest = { if (!busy) close() },
-        title = { Text(if (new) "Add expense" else "Edit expense") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(amount, { amount = it }, label = { Text("Amount (₹)") },
-                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    isError = amount.isNotEmpty() && paise == null)
-                if (amount.isNotEmpty() && paise == null)
-                    Text("Enter a positive amount with up to 10 digits and 2 decimal places.")
-                Box {
-                    OutlinedButton({ expanded = true }, Modifier.fillMaxWidth()) {
-                        Text("Category · " + categories.find { it.id == category }?.name.orEmpty())
-                    }
-                    DropdownMenu(expanded, { expanded = false }) {
-                        categories.filterNot { it.archived }.forEach { choice ->
-                            DropdownMenuItem(text = { Text(choice.name) }, onClick = {
-                                category = choice.id
-                                expanded = false
-                            })
+    var noteOpen by rememberSaveable { mutableStateOf(false) }
+    var replaceAmount by rememberSaveable { mutableStateOf(!new) }
+    val active = categories.filterNot { it.archived }
+    val order = listOf("Food","Travel","Fuel","Shopping","Bills","Recharge","Other")
+    val choices = active.sortedBy { order.indexOf(it.name).takeIf { n -> n >= 0 } ?: 7 }.take(7)
+    val selected = categories.find { it.id == category }
+    val tiles = if (selected != null && selected !in choices) choices.take(6) + selected else choices
+    val shape = RoundedCornerShape(14.dp)
+    ModalBottomSheet(onDismissRequest = { if (!busy) close() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface, dragHandle = {
+            Box(Modifier.padding(top = 11.dp).size(42.dp,5.dp).background(Color.Gray,CircleShape))
+        }) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp,6.dp,16.dp,18.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (new) "Add expense" else "Edit expense",Modifier.weight(1f),fontSize = 23.sp,fontWeight = FontWeight.Black)
+                if (!new) IconButton({ confirm = true },enabled = !busy) {
+                    Icon(Icons.Default.Delete,"Delete expense",tint = MaterialTheme.colorScheme.error)
+                }
+                IconButton(close,enabled = !busy) { Icon(Icons.Default.Close,"Close") }
+            }
+            Row(Modifier.fillMaxWidth(),Arrangement.Center,Alignment.CenterVertically) {
+                val size = when { amount.length > 10 -> 27; amount.length > 6 -> 38; else -> 55 }
+                Text("₹" + amount.ifEmpty { "0" },fontSize = size.sp,lineHeight = 64.sp,fontWeight = FontWeight.Black)
+                Box(Modifier.padding(start = 4.dp).size(3.dp,48.dp).background(Lime))
+            }
+            Text("Category",fontWeight = FontWeight.Bold)
+            (tiles + listOf<Category?>(null)).chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { cat ->
+                        val name = cat?.name ?: "More"
+                        val icon = illustration(name)
+                        val on = cat?.id == category
+                        Box(Modifier.weight(1f)) {
+                            Column(Modifier.fillMaxWidth().clickable {
+                                if (cat == null) expanded = true else category = cat.id
+                            },horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.fillMaxWidth().height(53.dp).background(if(on) Color(0xFFD5F6D6) else pastel(icon),shape)
+                                    .then(if(on) Modifier.border(2.dp,Pine,shape) else Modifier), contentAlignment = Alignment.Center) {
+                                    Image(painterResource(icon),null,Modifier.size(39.dp))
+                                }
+                                Text(name,fontWeight = FontWeight.Bold,fontSize = 13.sp,lineHeight = 20.sp,maxLines = 1,overflow = TextOverflow.Ellipsis)
+                            }
+                            if(on) Icon(Icons.Default.Check,"Selected",Modifier.align(Alignment.TopEnd).offset(3.dp,(-3).dp)
+                                .size(21.dp).background(Pine,CircleShape).padding(3.dp),tint = Color.White)
+                            if(cat == null) DropdownMenu(expanded,{ expanded = false }) {
+                                active.forEach { choice ->
+                                    DropdownMenuItem(text = { Text(choice.name) },leadingIcon = { Pic(illustration(choice.name),30.dp) },
+                                        onClick = { category = choice.id; expanded = false })
+                                }
+                            }
                         }
                     }
                 }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton({
                     DatePickerDialog(context, { _, y, m, d -> date = LocalDate.of(y, m + 1, d) },
                         date.year, date.monthValue - 1, date.dayOfMonth).apply {
                         datePicker.maxDate = System.currentTimeMillis()
                         show()
                     }
-                }, Modifier.fillMaxWidth()) { Text(date.format(dayFormat)) }
-                OutlinedTextField(note, { note = it.take(200) }, label = { Text("Note (optional)") }, maxLines = 3)
-                if (!new) TextButton({ confirm = true }, enabled = !busy) {
-                    Text("Delete expense", color = MaterialTheme.colorScheme.error)
+                },Modifier.weight(1f),shape = shape,contentPadding = PaddingValues(5.dp)) {
+                    Icon(Icons.Default.DateRange,null,Modifier.size(18.dp))
+                    Text(if(date == LocalDate.now()) "  Today  " else " " + date.toString())
+                    Icon(Icons.Default.KeyboardArrowDown,null,Modifier.size(18.dp))
+                }
+                OutlinedButton({ noteOpen = true },Modifier.weight(1.15f),shape = shape,contentPadding = PaddingValues(5.dp)) {
+                    Icon(Icons.Default.Edit,null,Modifier.size(18.dp))
+                    Text("  " + note.ifBlank { "Add a note" },maxLines = 1,overflow = TextOverflow.Ellipsis)
                 }
             }
-        },
-        dismissButton = { TextButton(close, enabled = !busy) { Text("Cancel") } },
-        confirmButton = {
-            Button({ if (paise != null) vm.save(Purchase(paise, category, date, note.trim(), item.id), close) },
-                enabled = !busy && paise != null) { Text("Save") }
-        })
+            "123456789.0⌫".chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { digit ->
+                        Box(Modifier.weight(1f).heightIn(min = 48.dp).border(1.dp,MaterialTheme.colorScheme.outlineVariant,shape)
+                            .clickable {
+                                amount = amountKey(if(replaceAmount && digit != '⌫') "" else amount,digit.toString())
+                                replaceAmount = false
+                            }.semantics { if(digit == '⌫') contentDescription = "Backspace" },contentAlignment = Alignment.Center) {
+                            Text(digit.toString(),fontSize = 24.sp,fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+            Button({ if (paise != null) vm.save(Purchase(paise,category,date,note.trim(),item.id),close) },
+                Modifier.padding(top = 7.dp).fillMaxWidth().heightIn(min = 52.dp), shape = shape,
+                enabled = !busy && paise != null) {
+                Icon(Icons.Default.Check,null)
+                Spacer(Modifier.width(12.dp))
+                Text(if(new) "Save expense" else "Save changes",fontSize = 18.sp,fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+    if (noteOpen) {
+        var draft by rememberSaveable { mutableStateOf(note) }
+        AlertDialog(onDismissRequest = { noteOpen = false },title = { Text("Expense note") },
+            text = { OutlinedTextField(draft,{ draft = it.take(200) },label = { Text("Note (optional)") },maxLines = 3) },
+            dismissButton = { TextButton({ noteOpen = false }) { Text("Cancel") } },
+            confirmButton = { Button({ note = draft; noteOpen = false }) { Text("Done") } })
+    }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text("Delete ₹${item.amount} expense?") },
         text = { Text("This cannot be undone.") },
@@ -86,12 +158,20 @@ fun Settings(vm: Tracker, theme: String, categories: List<Category>, busy: Boole
     var name by rememberSaveable { mutableStateOf("") }
     val duplicate = categories.any { it.name.equals(name.trim(), ignoreCase = true) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ReminderSettings(vm, busy)
+        Surface(shape = RoundedCornerShape(18.dp),color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.padding(14.dp)) { ReminderSettings(vm, busy) }
+        }
         HorizontalDivider()
         Text("Appearance", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("System", "Light", "Dark").forEach { option ->
-                FilterChip(theme == option, { vm.setTheme(option) }, { Text(option) }, enabled = !busy)
+                Surface(onClick = { vm.setTheme(option) },enabled = !busy,modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),border = BorderStroke(2.dp, if(theme == option) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Panorama(Modifier.fillMaxWidth().height(52.dp),option == "Dark" || option == "System" && isSystemInDarkTheme())
+                        Text(option,Modifier.padding(7.dp),fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
         HorizontalDivider()

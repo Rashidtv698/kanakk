@@ -12,7 +12,7 @@
         <activity android:name=".QuickEntryActivity" android:exported="false"
             android:excludeFromRecents="true" android:taskAffinity="${applicationId}.entry"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
-            android:windowSoftInputMode="stateAlwaysVisible|adjustResize"/>
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize"/>
         <receiver android:name=".ClockReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.TIME_SET"/>

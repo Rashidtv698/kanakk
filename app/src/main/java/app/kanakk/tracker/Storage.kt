@@ -96,7 +96,7 @@ abstract class Store : RoomDatabase() {
 class Repository(private val dao: ExpenseDao) {
     val categories = dao.categories()
     fun month(month: YearMonth) = dao.entries(month.days().first, month.days().last).map { rows ->
-        Ledger(rows.map { Purchase(it.paise, it.category, LocalDate.ofEpochDay(it.day), it.note, it.id) })
+        Ledger(rows.map { Purchase(it.paise, it.category, LocalDate.ofEpochDay(it.day), it.note, it.id, it.created) })
     }
     suspend fun quick(label: String, category: Long, paise: Long, preset: Boolean): Boolean {
         require(paise > 0)

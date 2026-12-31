@@ -36,21 +36,14 @@ private val shortMonth = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
 private val dateLabel = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
 
 @Composable
-fun CategoryChart(ledger: Ledger, names: Map<Long, Category>, open: (Long) -> Unit) {
+fun CategoryChart(ledger: Ledger, names: Map<Long, Category>, open: (Long) -> Unit, compact: Boolean = false) {
     if (ledger.total == 0L) return
     val parts = ledger.categories
     val onOpen by rememberUpdatedState(open)
-    val colors = parts.map { (id, _) ->
-        val color = names[id]?.color
-        if (color == null || color == 0xFF649A59L) Color.hsv((id * 137.51 % 360).toFloat(), .6f, .8f)
-        else Color(color)
-    }
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Text("Spending by category", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        Text("Tap a slice or category to see purchases", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 16.dp).size(180.dp),
-            contentAlignment = Alignment.Center) {
+    val palette = listOf(0xFF00867D,0xFFB699E5,0xFFFFBB42,0xFFFF8266,0xFF6098DA,0xFF83AF39,0xFFE988BC)
+    val colors = parts.mapIndexed { index, _ -> Color(palette[index % palette.size]) }
+    val ring: @Composable (Modifier) -> Unit = { bounds ->
+        Box(bounds,contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Spending by category, breakdown below" }
                 .pointerInput(parts) {
                     detectTapGestures { point ->
@@ -68,7 +61,7 @@ fun CategoryChart(ledger: Ledger, names: Map<Long, Category>, open: (Long) -> Un
                 var start = -90f
                 parts.forEachIndexed { i, (_, value) ->
                     val span = (360.0 * value / ledger.total).toFloat()
-                    val gap = if (parts.size == 1) 0f else min(2f, span * .12f)
+                    val gap = 0f
                     drawArc(colors[i], start + gap / 2, span - gap, false,
                         Offset(stroke / 2, stroke / 2), Size(diameter, diameter), style = Stroke(stroke))
                     start += span
@@ -76,20 +69,44 @@ fun CategoryChart(ledger: Ledger, names: Map<Long, Category>, open: (Long) -> Un
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(ledger.entries.size.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text(if (ledger.entries.size == 1) "purchase" else "purchases", style = MaterialTheme.typography.labelMedium)
+                Text(if (ledger.entries.size == 1) "entry" else "entries", style = MaterialTheme.typography.labelMedium)
             }
         }
-        parts.forEachIndexed { i, (id, value) ->
-            Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Show purchases") { open(id) }
-                .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(12.dp).background(colors[i], CircleShape))
-                Text(names[id]?.name ?: "Other", Modifier.weight(1f).padding(horizontal = 10.dp))
-                Text("%.1f%%".format(Locale.ENGLISH, value * 100.0 / ledger.total),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(rupees(value), Modifier.padding(start = 14.dp), fontWeight = FontWeight.SemiBold)
+    }
+    val legend: @Composable (Modifier) -> Unit = { bounds ->
+        Column(bounds) {
+            parts.forEachIndexed { index, (id, value) ->
+                val name = names[id]?.name ?: "Other"
+                Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Show purchases") { open(id) }
+                    .heightIn(min = if (compact) 42.dp else 50.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Pic(illustration(name), if (compact) 29.dp else 36.dp)
+                    Box(Modifier.padding(start = 4.dp).size(7.dp).background(colors[index],CircleShape))
+                    Text(name, Modifier.weight(1f).padding(horizontal = 5.dp), fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
+                    if(!compact) Text("%.1f%%".format(Locale.ENGLISH, value * 100.0 / ledger.total),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(rupees(value), Modifier.padding(start = 3.dp), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+                if(index < parts.lastIndex) HorizontalDivider()
             }
         }
-        HorizontalDivider()
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Text(if(compact) "Spending breakdown" else "Spending by category",
+            Modifier.padding(vertical = 8.dp), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (compact && maxWidth >= 314.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f &&
+                parts.none { rupees(it.second).length > 9 }) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 138.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                    ring(Modifier.size((maxWidth * .385f).coerceAtMost(175.dp)))
+                    legend(Modifier.weight(1f))
+                }
+            } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                ring(Modifier.padding(vertical = 10.dp).size(170.dp))
+                legend(Modifier.fillMaxWidth())
+            }
+        }
+        HorizontalDivider(Modifier.padding(top = 10.dp))
     }
 }
 
@@ -140,11 +157,8 @@ fun YearPanel(vm: Tracker, year: Int, today: LocalDate, selectYear: (Int) -> Uni
             CircularProgressIndicator()
             return@Column
         }
-        Column(Modifier.fillMaxWidth().background(Color(0xFF064E40), RoundedCornerShape(24.dp)).padding(22.dp)) {
-            Text(if (year == today.year) "Year so far" else "Total spent in $year", color = Color.White)
-            Text(rupees(data.total), color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
-            Text(if (data.count == 1) "1 purchase" else "${data.count} purchases", color = Color(0xFFB4EDCC))
-        }
+        SpendingHero(if (year == today.year) "Year so far" else "Total spent in $year", data.total,
+            if (data.count == 1) "1 purchase" else "${data.count} purchases")
         Text("Monthly spending", style = MaterialTheme.typography.titleLarge)
         Text("Tap a month to open History", style = MaterialTheme.typography.bodySmall)
         val peak = data.months.maxOf { it.total }.coerceAtLeast(1L)
@@ -163,7 +177,7 @@ fun YearPanel(vm: Tracker, year: Int, today: LocalDate, selectYear: (Int) -> Uni
                         drawRoundRect(track, cornerRadius = corners, alpha = if (future) .35f else 1f)
                         if (row.total > 0) {
                             val width = max(2.dp.toPx(), size.width * (row.total.toDouble() / peak).toFloat())
-                            drawRoundRect(fill, size = Size(width, size.height), cornerRadius = corners)
+                            drawRoundRect(if (row.total == peak) Color(0xFFF6A514) else fill, size = Size(width, size.height), cornerRadius = corners)
                         }
                     }
                     Text(if (future) "Upcoming" else rupees(row.total), Modifier.padding(start = 12.dp),

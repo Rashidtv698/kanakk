@@ -9,6 +9,8 @@ import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.*
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.action.*
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -70,42 +72,78 @@ class KanakkReceiver : GlanceAppWidgetReceiver() {
 }
 
 class KanakkWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val repo = Repository(Store.shared(context).dao())
         val today = LocalDate.now()
         val month = YearMonth.from(today)
-        val buttons = context.shortcuts(repo.categories.first())
+        val categories = repo.categories.first()
+        val buttons = context.shortcuts(categories)
+        val theme = context.preferences.data.first()[stringPreferencesKey("theme")]
+        val dark = theme == "Dark" || (theme != "Light" && context.resources.configuration.uiMode and 48 == 32)
+        val scene = Hills.header(dark)
         val expenses = repo.month(month)
         val initial = buttons.first()
         val initialLedger = expenses.first()
         provideContent {
             val current by buttons.collectAsState(initial)
             val ledger by expenses.collectAsState(initialLedger)
-            Column(GlanceModifier.fillMaxSize().background(Color(0xFF064E40)).padding(10.dp)) {
-                val heading = month.format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH))
-                Column(GlanceModifier.fillMaxWidth().clickable(actionStartActivity<MainActivity>()).padding(4.dp)) {
-                    Text("Today    ${rupees(ledger.spentOn(today))}",
-                        style = TextStyle(color = ColorProvider(Color.White), fontWeight = FontWeight.Bold, fontSize = 19.sp))
-                    Text("$heading    ${rupees(ledger.total)}",
-                        style = TextStyle(color = ColorProvider(Color(0xFFB4EDCC)), fontSize = 15.sp))
+            val size = LocalSize.current
+            val small = size.height < 290.dp
+            val narrow = size.width < 280.dp
+            val header = if(small) 80.dp else if(size.height < 345.dp) 105.dp else 134.dp
+            val white = ColorProvider(Color.White)
+            val ink = ColorProvider(Ink)
+            val open = actionStartActivity<MainActivity>()
+            Column(GlanceModifier.fillMaxSize().cornerRadius(22.dp).background(if(dark) Color(0xFF062C26) else Pine)) {
+                Box(GlanceModifier.fillMaxWidth().height(header).clickable(open)) {
+                    Image(ImageProvider(scene),null,GlanceModifier.fillMaxSize(),contentScale = ContentScale.FillBounds)
+                    Column(GlanceModifier.fillMaxSize().padding(horizontal = 14.dp,vertical = if(small) 4.dp else 10.dp)) {
+                        Row(GlanceModifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+                            Image(ImageProvider(R.drawable.leaf_mark),null,GlanceModifier.size(if(small) 21.dp else 26.dp))
+                            Text(" Kanakk",GlanceModifier.defaultWeight(),style = TextStyle(color = white,fontSize = if(small) 16.sp else 21.sp,fontWeight = FontWeight.Bold))
+                            Text("↗",style = TextStyle(color = white,fontSize = 19.sp,fontWeight = FontWeight.Bold))
+                        }
+                        Spacer(GlanceModifier.height(if(small) 2.dp else 9.dp))
+                        Row(GlanceModifier.fillMaxWidth()) {
+                            val heading = month.format(DateTimeFormatter.ofPattern(if(narrow) "MMM" else "MMMM",Locale.ENGLISH))
+                            listOf("Today" to ledger.spentOn(today), heading to ledger.total).forEachIndexed { index, (label, amount) ->
+                                if(index == 1) {
+                                    Spacer(GlanceModifier.width(1.dp).height(if(small) 33.dp else 44.dp).background(Color(0x99FFFFFF)))
+                                    Spacer(GlanceModifier.width(12.dp))
+                                }
+                                Column(GlanceModifier.defaultWeight()) {
+                                    Text(label,style = TextStyle(color = white,fontSize = 12.sp,fontWeight = FontWeight.Medium),maxLines = 1)
+                                    val value = rupees(amount)
+                                    val font = when { value.length > 10 -> 11; value.length > 7 -> 14; small || narrow -> 17; else -> 23 }
+                                    Text(value,style = TextStyle(color = white,fontSize = font.sp,fontWeight = FontWeight.Bold),maxLines = 1)
+                                }
+                            }
+                        }
+                    }
                 }
-                if (current.isEmpty()) {
-                    Text("+ Add expense", modifier = GlanceModifier.fillMaxWidth()
-                        .background(Color(0xFFB4EDCC)).clickable(actionStartActivity<QuickEntryActivity>()).padding(12.dp),
-                        style = TextStyle(color = ColorProvider(Color(0xFF064E40)), fontWeight = FontWeight.Bold))
-                }
-                current.chunked(2).forEach { pair ->
-                    Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
-                        pair.forEach { button ->
-                            val params = actionParametersOf(shortcutKey to button.encode())
-                            val action = if (button.paise == null) actionStartActivity<QuickEntryActivity>(params)
-                                else actionRunCallback<SavePreset>(params)
-                            Box(GlanceModifier.defaultWeight().fillMaxHeight().padding(3.dp)) {
-                                Box(GlanceModifier.fillMaxSize().background(
-                                    if (button.paise == null) Color(0xFFF0F7F4) else Color(0xFFB4EDCC)
-                                ).clickable(action), contentAlignment = Alignment.Center) {
-                                    Text(button.title, style = TextStyle(color = ColorProvider(Color(0xFF064E40)),
-                                        fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 2)
+                val tiles = current.ifEmpty { listOf(Shortcut("+ Add",categories.first().id)) }
+                Column(GlanceModifier.fillMaxWidth().defaultWeight().padding(horizontal = 7.dp,vertical = 4.dp)) {
+                    tiles.chunked(2).forEach { pair ->
+                        Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
+                            pair.forEach { button ->
+                                val params = actionParametersOf(shortcutKey to button.encode())
+                                val action = if (button.paise == null) actionStartActivity<QuickEntryActivity>(params)
+                                    else actionRunCallback<SavePreset>(params)
+                                val icon = illustration(button.label,categories.find { it.id == button.category }?.name.orEmpty())
+                                Box(GlanceModifier.defaultWeight().fillMaxHeight().padding(3.dp)) {
+                                    Row(GlanceModifier.fillMaxSize().cornerRadius(13.dp).background(pastel(icon)).clickable(action).padding(horizontal = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,verticalAlignment = Alignment.CenterVertically) {
+                                        Image(ImageProvider(icon),null,GlanceModifier.size(if(narrow) 22.dp else if(small) 27.dp else 36.dp))
+                                        Spacer(GlanceModifier.width(if(narrow) 4.dp else 8.dp))
+                                        Column {
+                                            val title = if(button.label == "+ Add") "Add" else button.label
+                                            Text(title,style = TextStyle(color = ink,fontSize = if(narrow || small || title.length > 9) 12.sp else 15.sp,fontWeight = FontWeight.Bold),maxLines = 1)
+                                            button.paise?.let {
+                                                Text(rupees(it),style = TextStyle(color = ink,fontSize = if(narrow || small || it > 999999) 13.sp else 18.sp,fontWeight = FontWeight.Bold),maxLines = 1)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -129,4 +167,3 @@ class SavePreset : ActionCallback {
         refreshWidgets(context)
     }
 }
-

@@ -91,16 +91,9 @@ fun RoutineScreen(vm: Tracker, loansPage: Boolean, categories: List<Category>, b
         }
         if (loansPage) {
             item {
-                Row(Modifier.fillMaxWidth().background(Color(0xFF064E40), RoundedCornerShape(20.dp)).padding(18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (lent in listOf(true, false)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(if (lent) "Owed to you" else "You owe", color = Color(0xFFB4EDCC))
-                            Text(rupees(loans.filter { it.settled == null && it.lent == lent }.sumOf { it.paise }),
-                                fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
-                }
+                val outstanding = loans.filter { it.settled == null }
+                SpendingHero("Owed to you",outstanding.filter { it.lent }.sumOf { it.paise },
+                    "You owe   " + rupees(outstanding.filterNot { it.lent }.sumOf { it.paise }))
                 Text("Loans and repayments stay out of spending totals.", Modifier.padding(top = 10.dp))
             }
             if (loans.isEmpty()) item { Text("No loans recorded yet.") }
@@ -125,6 +118,8 @@ fun RoutineScreen(vm: Tracker, loansPage: Boolean, categories: List<Category>, b
             }
         } else {
             item {
+                SpendingHero("Due for review",due.sumOf { it.paise },"Monthly bills   " + bills.count { it.active })
+                Spacer(Modifier.height(12.dp))
                 Text("Only confirmed payments count as spending. Link a purchase if you already recorded it.")
                 Text("Due for review · ${due.size}", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleLarge)
             }

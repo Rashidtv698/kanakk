@@ -22,7 +22,7 @@ fun rupees(paise: Long): String {
 
 data class Purchase(
     val paise: Long, val category: Long, val date: LocalDate,
-    val note: String = "", val id: Long = 0
+    val note: String = "", val id: Long = 0, val created: Long? = null
 ) {
     init { require(paise > 0) }
 }
@@ -45,3 +45,14 @@ fun <T> List<T>.moveButton(from: Int, to: Int): List<T> =
 
 fun <T> List<T>.withoutButton(index: Int): List<T> =
     toMutableList().apply { removeAt(index) }
+
+
+fun amountKey(value: String, key: String): String = when {
+    key == "⌫" -> value.dropLast(1)
+    key == "." -> if ('.' in value) value else value.ifEmpty { "0" } + "."
+    key.length != 1 || key[0] !in '0'..'9' -> value
+    '.' in value -> if (value.substringAfter('.').length < 2) value + key else value
+    value == "0" -> key
+    value.length >= 10 -> value
+    else -> value + key
+}
