@@ -13,11 +13,16 @@ import java.time.YearMonth
 internal val Context.preferences by preferencesDataStore("settings")
 internal val themeKey = stringPreferencesKey("theme")
 
+private val voiceKey = booleanPreferencesKey("voiceEnabled")
+internal fun Context.voicePreference() = preferences.data.map { it[voiceKey] ?: true }.distinctUntilChanged()
+
 class Tracker(app: Application) : AndroidViewModel(app) {
     private val db = Store.shared(app)
     val routines = Routines(db)
     private val repo = Repository(db.dao())
     private val prefs = app.preferences
+    val voiceEnabled = app.voicePreference()
+    fun setVoiceEnabled(value: Boolean) = write { prefs.edit { it[voiceKey] = value } }
     val theme = prefs.data.map { it[themeKey] ?: "System" }
     val categories = repo.categories
     val month = MutableStateFlow(YearMonth.now())
@@ -65,7 +70,3 @@ class Tracker(app: Application) : AndroidViewModel(app) {
     fun add(name: String, done: () -> Unit) = write { repo.addCategory(name); done() }
     
 }
-
-
-
-

@@ -80,6 +80,8 @@ class KanakkWidget : GlanceAppWidget() {
         val categories = repo.categories.first()
         val buttons = context.shortcuts(categories)
         val theme = context.preferences.data.map { it[themeKey] }.distinctUntilChanged()
+        val voicePreference = context.voicePreference()
+        val initialVoice = voicePreference.first()
         val initialTheme = theme.first()
         val expenses = repo.month(month)
         val initial = buttons.first()
@@ -87,6 +89,7 @@ class KanakkWidget : GlanceAppWidget() {
         provideContent {
             val current by buttons.collectAsState(initial)
             val ledger by expenses.collectAsState(initialLedger)
+            val voiceEnabled by voicePreference.collectAsState(initialVoice)
             val appearance by theme.collectAsState(initialTheme)
             val systemDark = context.resources.configuration.uiMode and
                 android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -96,27 +99,28 @@ class KanakkWidget : GlanceAppWidget() {
             val small = size.height < 290.dp
             val narrow = size.width < 280.dp
             val rows = ((current.size + 1) / 2).coerceAtLeast(1)
-            val brand = if (small) 0.dp else if (size.height < 345.dp) 35.dp else 43.dp
-            val header = (size.height - brand - 14.dp - 60.dp * rows.toFloat())
-                .coerceIn(if(small) 68.dp else if(size.height < 345.dp) 86.dp else 116.dp, size.height * .48f)
+            val brand = if (small) 34.dp else 43.dp
+            // Reserve the rows first so taller launchers don't distribute extra space between presets.
+            val rowHeight = ((size.height - brand - 10.dp - 62.dp) / rows.toFloat() - 2.dp)
+                .coerceIn(32.dp,48.dp)
             val white = ColorProvider(Color.White)
             val open = actionStartActivity<MainActivity>()
             Column(GlanceModifier.fillMaxSize().cornerRadius(22.dp).background(palette.background)
                 .padding(horizontal = 7.dp,vertical = 4.dp)) {
-                if (!small) {
-                    Row(GlanceModifier.fillMaxWidth().height(brand).clickable(open).padding(horizontal = 6.dp),
+                Row(GlanceModifier.fillMaxWidth().height(brand).clickable(open).padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Image(ImageProvider(R.drawable.leaf_mark),null,GlanceModifier.size(25.dp))
                         Text(" Kanakk",GlanceModifier.defaultWeight(),style = TextStyle(color = ColorProvider(palette.onSurface),
                             fontSize = 21.sp,fontWeight = FontWeight.Bold))
-                        val voice = actionParametersOf(ActionParameters.Key<String>("voice") to "yes")
-                        Image(ImageProvider(R.drawable.pic_mic),"Voice entry",GlanceModifier.size(34.dp)
-                            .cornerRadius(17.dp).background(Lime).clickable(actionStartActivity<QuickEntryActivity>(voice)).padding(5.dp))
-                        Spacer(GlanceModifier.width(15.dp))
+                        if (voiceEnabled) {
+                            val voice = actionParametersOf(ActionParameters.Key<String>("voice") to "yes")
+                            Image(ImageProvider(R.drawable.pic_mic),"Voice entry",GlanceModifier.size(if(small) 30.dp else 34.dp)
+                                .cornerRadius(17.dp).background(Lime).clickable(actionStartActivity<QuickEntryActivity>(voice)).padding(5.dp))
+                            Spacer(GlanceModifier.width(15.dp))
+                        }
                         Text("↗",style = TextStyle(color = ColorProvider(palette.primary),fontSize = 21.sp,fontWeight = FontWeight.Bold))
-                    }
                 }
-                Box(GlanceModifier.fillMaxWidth().height(header).cornerRadius(16.dp).clickable(open)) {
+                Box(GlanceModifier.fillMaxWidth().defaultWeight().cornerRadius(16.dp).clickable(open)) {
                     Image(ImageProvider(Hills.header(dark)),null,GlanceModifier.fillMaxSize(),contentScale = ContentScale.FillBounds)
                     Row(GlanceModifier.fillMaxSize().background(Color(0x35002D24)).padding(horizontal = if(narrow) 7.dp else 12.dp,
                         vertical = if(small) 3.dp else 6.dp),verticalAlignment = Alignment.CenterVertically) {
@@ -139,9 +143,10 @@ class KanakkWidget : GlanceAppWidget() {
                     }
                 }
                 val tiles = current.ifEmpty { listOf(Shortcut("+ Add",categories.first().id)) }
-                Column(GlanceModifier.fillMaxWidth().defaultWeight().padding(top = 3.dp)) {
+                Column(GlanceModifier.fillMaxWidth()) {
                     tiles.chunked(2).forEach { pair ->
-                        Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
+                        Spacer(GlanceModifier.height(2.dp))
+                        Row(GlanceModifier.fillMaxWidth().height(rowHeight)) {
                             pair.forEach { button ->
                                 val params = actionParametersOf(shortcutKey to button.encode())
                                 val action = if (button.paise == null) actionStartActivity<QuickEntryActivity>(params)
@@ -150,10 +155,10 @@ class KanakkWidget : GlanceAppWidget() {
                                 val nightTile = dark && icon != R.drawable.pic_add
                                 val ink = ColorProvider(if(nightTile) palette.onSurface else Ink)
                                 val background = if(nightTile) palette.surfaceContainerHigh else pastel(icon)
-                                Box(GlanceModifier.defaultWeight().fillMaxHeight().padding(if(small) 2.dp else 3.dp),contentAlignment = Alignment.Center) {
-                                    Row(GlanceModifier.fillMaxWidth().height(((size.height - header - brand - 11.dp) / rows.toFloat() - 6.dp).coerceIn(31.dp,56.dp)).cornerRadius(13.dp).background(background).clickable(action).padding(horizontal = 4.dp),
+                                Box(GlanceModifier.defaultWeight().fillMaxHeight().padding(horizontal = 1.dp),contentAlignment = Alignment.Center) {
+                                    Row(GlanceModifier.fillMaxSize().cornerRadius(9.dp).background(background).clickable(action).padding(horizontal = 4.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,verticalAlignment = Alignment.CenterVertically) {
-                                        Image(ImageProvider(icon),null,GlanceModifier.size(if(narrow || small) 22.dp else 29.dp))
+                                        Image(ImageProvider(icon),null,GlanceModifier.size(if(narrow || small) 23.dp else 30.dp))
                                         Spacer(GlanceModifier.width(if(narrow) 4.dp else 8.dp))
                                         Column {
                                             val title = if(button.label == "+ Add") "Add" else button.label

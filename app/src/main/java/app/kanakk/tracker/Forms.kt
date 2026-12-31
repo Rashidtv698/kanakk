@@ -32,8 +32,10 @@ data class Draft(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Editor(vm: Tracker, item: Draft, categories: List<Category>, busy: Boolean, startVoice: Boolean = false, close: () -> Unit) {
+    val enabled by vm.voiceEnabled.collectAsState(null)
     var voice by rememberSaveable { mutableStateOf(startVoice) }
     var correction by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(enabled) { if(enabled == false) voice = false }
     val new = item.id == 0L
     var amount by rememberSaveable { mutableStateOf(item.amount) }
     var category by rememberSaveable { mutableLongStateOf(item.category) }
@@ -60,7 +62,7 @@ fun Editor(vm: Tracker, item: Draft, categories: List<Category>, busy: Boolean, 
             verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (new) "Add expense" else "Edit expense",Modifier.weight(1f),fontSize = 23.sp,fontWeight = FontWeight.Black)
-                if (new) IconButton({ voice = true },enabled = !busy,
+                if (new && enabled == true) IconButton({ voice = true },enabled = !busy,
                     modifier = Modifier.background(Lime,CircleShape)) {
                     Icon(painterResource(R.drawable.pic_mic),"Voice entry",tint = Ink)
                 }
@@ -143,7 +145,7 @@ fun Editor(vm: Tracker, item: Draft, categories: List<Category>, busy: Boolean, 
             }
         }
     }
-    if(voice) VoiceDialog({ voice = false }) { suggestion ->
+    if(voice && enabled == true) VoiceDialog({ voice = false }) { suggestion ->
         amount = suggestion.amount.orEmpty()
         correction = amount.isEmpty()
         replaceAmount = !correction
@@ -191,8 +193,17 @@ fun Settings(vm: Tracker, theme: String, categories: List<Category>, busy: Boole
             }
         }
         HorizontalDivider()
-        Text("Voice language",style = MaterialTheme.typography.titleMedium)
-        VoiceLanguage()
+        val voiceEnabled by vm.voiceEnabled.collectAsState(null)
+        Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Voice entry",style = MaterialTheme.typography.titleMedium)
+                Text("Show microphone in Add expense and the widget",style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = voiceEnabled == true,onCheckedChange = vm::setVoiceEnabled,
+                enabled = !busy && voiceEnabled != null,
+                modifier = Modifier.semantics { contentDescription = "Enable voice entry" })
+        }
+        if (voiceEnabled == true) VoiceLanguage()
         HorizontalDivider()
         Text("Categories", style = MaterialTheme.typography.titleMedium)
         categories.chunked(2).forEach { pair ->
