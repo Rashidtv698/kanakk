@@ -34,7 +34,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           name: Kanakk.apk
-          run-id: ${{ inputs.new_run || '53001423391' }}
+          run-id: ${{ inputs.new_run || '53003273324' }}
           path: new
       - name: Verify both certificates and install over the old app
         run: |
