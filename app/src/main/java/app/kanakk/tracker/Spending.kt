@@ -22,20 +22,28 @@ fun compareSpending(month: YearMonth, today: LocalDate, current: Ledger, previou
 
 data class MonthSpend(val month: YearMonth, val total: Long, val count: Int)
 class YearSpend(val year: Int, entries: List<Purchase>) {
+    private val selected = entries.filter { it.date.year == year }
+    val categoryTotals = Ledger(selected).categories
+    val leaders = categoryTotals.takeWhile { it.second == categoryTotals.first().second }
+    val largest = selected.maxOfOrNull { it.paise }?.let { max ->
+        selected.filter { it.paise == max }.sortedByDescending { it.date }
+    }.orEmpty()
+    val activeDays = selected.map { it.date }.distinct().size
+    val peakMonths: List<MonthSpend>
     val months: List<MonthSpend>
     val total: Long
     val count: Int
     init {
         val amounts = LongArray(12)
         val counts = IntArray(12)
-        entries.forEach {
-            if (it.date.year == year) {
-                val index = it.date.monthValue - 1
-                amounts[index] += it.paise
-                counts[index]++
-            }
+        selected.forEach {
+            val index = it.date.monthValue - 1
+            amounts[index] += it.paise
+            counts[index]++
         }
         months = List(12) { MonthSpend(YearMonth.of(year, it + 1), amounts[it], counts[it]) }
+        val peak = amounts.maxOrNull() ?: 0L
+        peakMonths = months.filter { peak > 0L && it.total == peak }
         total = amounts.sum()
         count = counts.sum()
     }

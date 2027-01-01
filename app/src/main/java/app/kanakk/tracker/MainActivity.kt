@@ -133,7 +133,7 @@ private fun Dashboard(vm: Tracker, theme: String) {
                 }
                 if (page == 3 && annual) {
                     item {
-                        YearPanel(vm, year, today, { year = it }) { chosen ->
+                        YearPanel(vm, year, today, names, { year = it }) { chosen ->
                             vm.month.value = chosen
                             annual = false
                             page = 1

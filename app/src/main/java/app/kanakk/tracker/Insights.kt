@@ -144,7 +144,7 @@ fun ComparisonPanel(vm: Tracker, month: YearMonth, today: LocalDate, ledger: Led
 }
 
 @Composable
-fun YearPanel(vm: Tracker, year: Int, today: LocalDate, selectYear: (Int) -> Unit, open: (YearMonth) -> Unit) {
+fun YearPanel(vm: Tracker, year: Int, today: LocalDate, names: Map<Long,Category>, selectYear: (Int) -> Unit, open: (YearMonth) -> Unit) {
     val report by remember(vm, year) { vm.yearReport(year) }.collectAsStateWithLifecycle(null)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -159,6 +159,11 @@ fun YearPanel(vm: Tracker, year: Int, today: LocalDate, selectYear: (Int) -> Uni
         }
         SpendingHero(if (year == today.year) "Year so far" else "Total spent in $year", data.total,
             if (data.count == 1) "1 purchase" else "${data.count} purchases")
+        if (data.count > 0) {
+            WrappedButton(data, names, today)
+        } else {
+            Text("Add a purchase to see your $year Wrapped recap.")
+        }
         Text("Monthly spending", style = MaterialTheme.typography.titleLarge)
         Text("Tap a month to open History", style = MaterialTheme.typography.bodySmall)
         val peak = data.months.maxOf { it.total }.coerceAtLeast(1L)

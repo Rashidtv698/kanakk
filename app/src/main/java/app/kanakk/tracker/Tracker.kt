@@ -34,7 +34,7 @@ class Tracker(app: Application) : AndroidViewModel(app) {
     fun yearReport(year: Int) = db.dao().entries(
         YearMonth.of(year, 1).days().first, YearMonth.of(year, 12).days().last
     ).map { rows ->
-        YearSpend(year, rows.map { Purchase(it.paise, it.category, java.time.LocalDate.ofEpochDay(it.day)) })
+        YearSpend(year, rows.map { Purchase(it.paise, it.category, java.time.LocalDate.ofEpochDay(it.day), it.note, it.id, it.created) })
     }.flowOn(Dispatchers.Default)
 
     val busy = MutableStateFlow(false)
