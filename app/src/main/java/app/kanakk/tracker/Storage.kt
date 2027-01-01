@@ -2,6 +2,7 @@ package app.kanakk.tracker
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -66,10 +67,22 @@ interface ExpenseDao {
     }
 }
 
-@Database(entities = [Category::class, Expense::class, Bill::class, Occurrence::class, Loan::class, UpiEvent::class, UpiConfig::class], version = 3)
+// Version 2 already has the target schema. Skip the retired review tables entirely.
+private val fromVersionTwo = object : Migration(2, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) = Unit
+}
+
+// Confirmed purchases are independent Expense rows. Remove only the old inbox and preferences.
+private val fromVersionThree = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TABLE IF EXISTS UpiEvent")
+        db.execSQL("DROP TABLE IF EXISTS UpiConfig")
+    }
+}
+
+@Database(entities = [Category::class, Expense::class, Bill::class, Occurrence::class, Loan::class], version = 4)
 abstract class Store : RoomDatabase() {
     abstract fun dao(): ExpenseDao
-    abstract fun upi(): UpiDao
     abstract fun routines(): RoutineDao
     companion object {
         @Volatile private var instance: Store? = null
@@ -80,7 +93,7 @@ abstract class Store : RoomDatabase() {
 
         fun open(context: Context, name: String = "kanakk.db") =
             Room.databaseBuilder(context, Store::class.java, name)
-                .addMigrations(routinesMigration, upiMigration)
+                .addMigrations(routinesMigration, fromVersionTwo, fromVersionThree)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         mapOf("Food" to 0xFFE08348, "Travel" to 0xFF4389DE,

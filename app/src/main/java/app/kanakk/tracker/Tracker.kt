@@ -18,7 +18,6 @@ internal fun Context.voicePreference() = preferences.data.map { it[voiceKey] ?: 
 
 class Tracker(app: Application) : AndroidViewModel(app) {
     private val db = Store.shared(app)
-    val upi = db.upi()
     val routines = Routines(db)
     private val repo = Repository(db.dao())
     private val prefs = app.preferences
