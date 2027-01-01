@@ -181,6 +181,7 @@ private fun Dashboard(vm: Tracker, theme: String) {
                             UpiCard(vm,it,categories,busy)
                         }
                         if (page == 0) item { Shortcuts(pending.size) { page = it } }
+                        if (page == 0) item { UpiPaste(vm,busy) }
                         if (page == 3) item { ComparisonPanel(vm, month, today, ledger) }
                         if (ledger.entries.isEmpty()) item {
                             Column(Modifier.fillMaxWidth().padding(vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {

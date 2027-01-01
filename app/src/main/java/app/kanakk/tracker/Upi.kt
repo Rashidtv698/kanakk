@@ -1,15 +1,15 @@
 package app.kanakk.tracker
 
-import android.app.Notification
-import android.service.notification.NotificationListenerService
-import android.service.notification.StatusBarNotification
+
+
+
 import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import kotlinx.coroutines.*
+
 import kotlinx.coroutines.flow.Flow
-import java.time.Instant
-import java.time.ZoneId
+
+
 
 @Entity
 data class UpiConfig(@PrimaryKey val id: Int = 1, val source: String, val since: Long)
@@ -69,35 +69,5 @@ interface UpiDao {
         val id = add(Expense(0,amount,category,event.day,note.trim().take(200),
             source = "upi",sourceKey = "upi:" + key))
         check(finish(key,"confirmed",id) == 1)
-    }
-}
-
-class UpiListener : NotificationListenerService() {
-    private val jobs = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    override fun onDestroy() {
-        jobs.cancel()
-        super.onDestroy()
-    }
-
-    override fun onNotificationPosted(sbn: StatusBarNotification) {
-        val source = sbn.packageName
-        if(source !in paymentApps || sbn.user != android.os.Process.myUserHandle()) return
-        jobs.launch {
-            try {
-                val dao = Store.shared(applicationContext).upi()
-                val config = dao.config() ?: return@launch
-                if(config.source != source || sbn.postTime < config.since) return@launch
-                val n = sbn.notification
-                if(n.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT) != 0) return@launch
-                val fields = listOf(Notification.EXTRA_TITLE,Notification.EXTRA_TEXT,Notification.EXTRA_BIG_TEXT)
-                    .mapNotNull { n.extras.getCharSequence(it)?.toString()?.trim() }
-                val parsed = parseUpi(source,fields,sbn.key,n.`when`.takeIf { it > 0 } ?: sbn.postTime) ?: return@launch
-                val day = Instant.ofEpochMilli(sbn.postTime).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
-                dao.capture(source,UpiEvent(parsed.key,parsed.amount,parsed.merchant,sbn.postTime,day))
-            } catch(e: CancellationException) { throw e }
-            catch (_: Exception) {
-                // Ignore malformed alerts without logging notification data.
-            }
-        }
     }
 }
