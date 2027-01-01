@@ -10,9 +10,9 @@ val paymentApps = linkedMapOf(
 )
 data class ParsedUpi(val key: String,val amount: Long,val merchant: String)
 
-private val exclude = Regex("""(?i)\b(receiv\w*|credit\w*|otp|pin|request\w*|collect\w*|fail\w*|unsuccessful|pending|process\w*|refund\w*|revers\w*|cancel\w*|declin\w*|rejected|cashback|reward\w*|mandate|scheduled|awaiting|initiated|incomplete|unsuccessful|not|couldn.t|offer|win|verify|remind\w*|declined|unsent|scheduled|withdraw\w*|dispute\w*)\b""")
+private val exclude = Regex("""(?i)\b(receiv\w*|credit\w*|otp|pin|request\w*|collect\w*|fail\w*|unsuccessful|pending|process\w*|refund\w*|revers\w*|cancel\w*|declin\w*|rejected|cashback|reward\w*|mandate|scheduled|awaiting|initiated|incomplete|unsuccessful|not|couldn.t|offer|win|verify|remind\w*|unsent|withdraw\w*|dispute\w*)\b""")
 private val ref = Regex("""(?i)\b(?:upi\s*(?:transaction|txn|ref(?:erence)?)|transaction|txn|utr)\s*(?:id|no\.?|number)?\s*[:#-]?\s*([a-z0-9]{8,35})\b""")
-private const val MONEY = """(?:₹|INR|Rs\.?)\s*(\d{1,10}|\d{1,3}(?:,\d{2})*,\d{3})(?:\.(\d{1,2}))?"""
+private const val MONEY = """(?:₹|INR|Rs\.?)\s*(\d{1,3}(?:,\d{2})*,\d{3}|\d{1,10})(?:\.(\d{1,2}))?"""
 private val paid = Regex("""(?i)^(?:you\s+)?(?:successfully\s+)?(?:paid|sent|transferred)\s+$MONEY(?:\s+successfully)?\s+to\s+(.+)$""")
 private val sent = Regex("""(?i)^$MONEY\s+(?:was\s+)?(?:successfully\s+)?(?:paid|sent|transferred)(?:\s+successfully)?\s+to\s+(.+)$""")
 private val success = Regex("""(?i)^payment\s+(?:of\s+)?$MONEY\s+to\s+(.+?)\s+(?:was\s+)?successful[.!]?$""")

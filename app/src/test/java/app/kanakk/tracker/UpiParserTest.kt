@@ -9,6 +9,7 @@ class UpiParserTest {
         for(source in paymentApps.keys) {
             assertEquals(8000L,parseUpi(source,listOf("You paid ₹80 to Cafe"),"a",1)?.amount)
             assertEquals(125050L,parseUpi(source,listOf("₹1,250.50 sent to Tea Shop"),"b",1)?.amount)
+            assertEquals(12345678L,parseUpi(source,listOf("You paid ₹1,23,456.78 to Cafe"),"d",1)?.amount)
             assertEquals("Cafe",parseUpi(source,listOf("Payment of Rs. 80 to Cafe successful"),"b",1)?.merchant)
         }
         assertNull(parseUpi("other",listOf("Paid ₹80 to Cafe"),"a",1))

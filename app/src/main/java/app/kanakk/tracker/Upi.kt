@@ -91,7 +91,7 @@ class UpiListener : NotificationListenerService() {
                 if(n.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT) != 0) return@launch
                 val fields = listOf(Notification.EXTRA_TITLE,Notification.EXTRA_TEXT,Notification.EXTRA_BIG_TEXT)
                     .mapNotNull { n.extras.getCharSequence(it)?.toString()?.trim() }
-                val parsed = parseUpi(source,fields,sbn.key,sbn.postTime) ?: return@launch
+                val parsed = parseUpi(source,fields,sbn.key,n.`when`.takeIf { it > 0 } ?: sbn.postTime) ?: return@launch
                 val day = Instant.ofEpochMilli(sbn.postTime).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
                 dao.capture(source,UpiEvent(parsed.key,parsed.amount,parsed.merchant,sbn.postTime,day))
             } catch(e: CancellationException) { throw e }
