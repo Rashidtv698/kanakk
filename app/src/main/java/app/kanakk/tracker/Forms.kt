@@ -200,6 +200,8 @@ fun Settings(vm: Tracker, theme: String, categories: List<Category>, busy: Boole
         }
         if (voiceEnabled == true) VoiceLanguage()
         HorizontalDivider()
+        UpiSettings(vm,busy)
+        HorizontalDivider()
         Text("Categories", style = MaterialTheme.typography.titleMedium)
         categories.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(8.dp)) {

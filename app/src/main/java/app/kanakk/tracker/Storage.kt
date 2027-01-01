@@ -66,9 +66,10 @@ interface ExpenseDao {
     }
 }
 
-@Database(entities = [Category::class, Expense::class, Bill::class, Occurrence::class, Loan::class], version = 2)
+@Database(entities = [Category::class, Expense::class, Bill::class, Occurrence::class, Loan::class, UpiEvent::class, UpiConfig::class], version = 3)
 abstract class Store : RoomDatabase() {
     abstract fun dao(): ExpenseDao
+    abstract fun upi(): UpiDao
     abstract fun routines(): RoutineDao
     companion object {
         @Volatile private var instance: Store? = null
@@ -79,7 +80,7 @@ abstract class Store : RoomDatabase() {
 
         fun open(context: Context, name: String = "kanakk.db") =
             Room.databaseBuilder(context, Store::class.java, name)
-                .addMigrations(routinesMigration)
+                .addMigrations(routinesMigration, upiMigration)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         mapOf("Food" to 0xFFE08348, "Travel" to 0xFF4389DE,
@@ -115,7 +116,3 @@ class Repository(private val dao: ExpenseDao) {
     suspend fun delete(id: Long) = check(dao.remove(id) == 1)
     suspend fun addCategory(name: String) = dao.addCategory(Category(name = name, color = 0xFF649A59))
 }
-
-
-
-

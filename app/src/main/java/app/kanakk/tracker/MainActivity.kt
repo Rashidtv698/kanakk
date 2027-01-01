@@ -45,6 +45,7 @@ val dayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy"
 
 @Composable
 private fun Dashboard(vm: Tracker, theme: String) {
+    val suggestions by remember(vm) { vm.upi.pending() }.collectAsStateWithLifecycle(emptyList())
     val pending by vm.routines.pending.collectAsStateWithLifecycle(emptyList())
     val categories by vm.categories.collectAsStateWithLifecycle(emptyList())
     val month by vm.month.collectAsStateWithLifecycle()
@@ -176,6 +177,9 @@ private fun Dashboard(vm: Tracker, theme: String) {
                                     else -> "${ledger.entries.size} purchases"
                                 }, page == 0)
                         }
+                        if (page == 0) items(suggestions,key = { "upi-" + it.eventKey }) {
+                            UpiCard(vm,it,categories,busy)
+                        }
                         if (page == 0) item { Shortcuts(pending.size) { page = it } }
                         if (page == 3) item { ComparisonPanel(vm, month, today, ledger) }
                         if (ledger.entries.isEmpty()) item {
@@ -239,4 +243,3 @@ private fun Entry(entry: Purchase, category: Category?, showDate: Boolean, edit:
     }
     HorizontalDivider()
 }
-

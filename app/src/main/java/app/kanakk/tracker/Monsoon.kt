@@ -89,7 +89,7 @@ fun Pic(icon: Int, size: Dp = 42.dp, tint: Color = pastel(icon)) {
 @Composable
 fun Brand(small: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(R.drawable.leaf_mark), null, Modifier.size(if (small) 26.dp else 36.dp))
+        Image(painterResource(R.drawable.kanakk_badge), null, Modifier.size(if (small) 32.dp else 42.dp))
         Text("Kanakk", Modifier.padding(start = 4.dp), fontWeight = FontWeight.Black,
             color = if (Night.current) Color.White else Ink, letterSpacing = (-.8).sp, fontSize = if (small) 20.sp else 27.sp)
     }

@@ -109,7 +109,7 @@ class KanakkWidget : GlanceAppWidget() {
                 .padding(horizontal = 7.dp,vertical = 4.dp)) {
                 Row(GlanceModifier.fillMaxWidth().height(brand).clickable(open).padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Image(ImageProvider(R.drawable.leaf_mark),null,GlanceModifier.size(25.dp))
+                        Image(ImageProvider(R.drawable.kanakk_badge),null,GlanceModifier.size(if(small) 30.dp else 36.dp))
                         Text(" Kanakk",GlanceModifier.defaultWeight(),style = TextStyle(color = ColorProvider(palette.onSurface),
                             fontSize = 21.sp,fontWeight = FontWeight.Bold))
                         if (voiceEnabled) {
