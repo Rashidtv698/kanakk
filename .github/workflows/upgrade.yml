@@ -34,7 +34,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           name: Kanakk.apk
-          run-id: ${{ inputs.new_run || '53167609034' }}
+          run-id: ${{ inputs.new_run || '53170220605' }}
           path: new
       - name: Verify both certificates and install over the old app
         run: |
@@ -43,6 +43,12 @@ jobs:
             test "$actual" = "$(tr -d '[:space:]' < signing-cert.sha256)"
             sha256sum "$file"
           done
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree new/Kanakk.apk AndroidManifest.xml > merged.txt
+          grep KanakkReceiver merged.txt
+          if grep -Ei 'NotificationListenerService|BIND_NOTIFICATION_LISTENER_SERVICE|UpiListener|READ_SMS|RECEIVE_SMS|BIND_ACCESSIBILITY_SERVICE' merged.txt; then
+            exit 1
+          fi
+          echo "PASS no notification listener, SMS or accessibility service in signed APK"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           sudo chmod 666 /dev/kvm
           image="system-images;android-30;default;x86_64"
