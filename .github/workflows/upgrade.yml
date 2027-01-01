@@ -18,6 +18,12 @@ permissions:
   contents: read
 jobs:
   upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        previous: ${{ fromJSON(inputs.old_run && format('["{0}"]', inputs.old_run) || '["53170220605","53008498206"]') }}
+    env:
+      OLD_RUN: ${{ matrix.previous }}
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -28,13 +34,13 @@ jobs:
         with:
           github-token: ${{ github.token }}
           name: Kanakk.apk
-          run-id: ${{ inputs.old_run || '53008498206' }}
+          run-id: ${{ matrix.previous }}
           path: old
       - uses: actions/download-artifact@v8
         with:
           github-token: ${{ github.token }}
           name: Kanakk.apk
-          run-id: ${{ inputs.new_run || '53170220605' }}
+          run-id: ${{ inputs.new_run || '53176544970' }}
           path: new
       - name: Verify both certificates and install over the old app
         run: |
